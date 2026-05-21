@@ -50,14 +50,6 @@ public class LlmRecommendationService {
         return chat(request, resolveDishRecommendationRole());
     }
 
-    public LlmRecommendationChatVo studentChat(LlmRecommendationChatRequest request) {
-        return dishChat(request);
-    }
-
-    public LlmRecommendationChatVo merchantChat(LlmRecommendationChatRequest request) {
-        return dishChat(request);
-    }
-
     private String resolveDishRecommendationRole() {
         if (SecurityUtils.hasRole(RoleCode.STUDENT)) {
             return RoleCode.STUDENT.name();

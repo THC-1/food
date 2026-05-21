@@ -22,9 +22,14 @@ public class LlmRecommendationController {
     private final LlmRecommendationService llmRecommendationService;
     private final MerchantDailyAnalysisService merchantDailyAnalysisService;
 
+    @PostMapping("/dish-chat")
+    public ApiResponse<LlmRecommendationChatVo> dishChat(@Valid @RequestBody LlmRecommendationChatRequest request) {
+        return ApiResponse.success(llmRecommendationService.dishChat(request));
+    }
+
     @PostMapping("/student-chat")
     public ApiResponse<LlmRecommendationChatVo> studentChat(@Valid @RequestBody LlmRecommendationChatRequest request) {
-        return ApiResponse.success(llmRecommendationService.dishChat(request));
+        return dishChat(request);
     }
 
     @PostMapping("/merchant-chat")

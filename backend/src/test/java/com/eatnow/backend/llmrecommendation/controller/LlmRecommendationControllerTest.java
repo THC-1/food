@@ -36,6 +36,24 @@ class LlmRecommendationControllerTest {
     }
 
     @Test
+    void dishChatUsesUnifiedDishRecommendation() {
+        LlmRecommendationService recommendationService = mock(LlmRecommendationService.class);
+        MerchantDailyAnalysisService analysisService = mock(MerchantDailyAnalysisService.class);
+        LlmRecommendationController controller = new LlmRecommendationController(recommendationService, analysisService);
+        LlmRecommendationChatRequest request = new LlmRecommendationChatRequest();
+        request.setMessage("recommend");
+        LlmRecommendationChatVo response = LlmRecommendationChatVo.builder()
+                .action("RECOMMEND")
+                .build();
+
+        when(recommendationService.dishChat(request)).thenReturn(response);
+
+        assertThat(controller.dishChat(request).getData()).isSameAs(response);
+        verify(recommendationService).dishChat(request);
+        verifyNoInteractions(analysisService);
+    }
+
+    @Test
     void studentChatUsesUnifiedDishRecommendation() {
         LlmRecommendationService recommendationService = mock(LlmRecommendationService.class);
         MerchantDailyAnalysisService analysisService = mock(MerchantDailyAnalysisService.class);

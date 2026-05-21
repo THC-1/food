@@ -88,6 +88,13 @@
       }
     },
     {
+      "path": "pages/merchant/analysis/index",
+      "style": {
+        "navigationBarTitleText": "AI 经营分析",
+        "navigationStyle": "custom"
+      }
+    },
+    {
       "path": "pages/merchant/feedback/index",
       "style": {
         "navigationBarTitleText": "留言反馈"

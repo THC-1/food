@@ -120,14 +120,7 @@
   }
 
   .food-art::after {
-    content: "";
-    position: absolute;
-    right: -20rpx;
-    bottom: -28rpx;
-    width: 116rpx;
-    height: 116rpx;
-    border-radius: 50%;
-    background: rgba(255, 253, 247, 0.42);
+    display: none;
   }
 
   .empty {

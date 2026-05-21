@@ -42,8 +42,8 @@
       </view>
       <view class="quick-action ai" @tap="goAiRecommend">
         <text class="quick-mark">AI</text>
-        <text class="quick-title">智能点餐</text>
-        <text class="quick-sub">和学生端同款推荐</text>
+        <text class="quick-title">AI 经营分析</text>
+        <text class="quick-sub">同步今日数据生成建议</text>
       </view>
     </view>
 
@@ -182,7 +182,7 @@ export default {
       uni.navigateTo({ url: '/pages/merchant/feedback/index' })
     },
     goAiRecommend() {
-      uni.navigateTo({ url: '/pages/ai-recommend/index' })
+      uni.navigateTo({ url: '/pages/merchant/analysis/index' })
     }
   }
 }

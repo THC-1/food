@@ -103,8 +103,7 @@
 </template>
 
 <script>
-import { chatWithMerchantLlmRecommendation } from '../../services/merchant.js'
-import { chatWithLlmRecommendation, createEatList } from '../../services/student.js'
+import { chatWithDishLlmRecommendation, createEatList } from '../../services/student.js'
 import { assetUrl, hasToken } from '../../utils/request.js'
 
 const CONVERSATION_KEY = 'eatnow_ai_conversation_id'
@@ -211,10 +210,7 @@ export default {
       return `${CONVERSATION_KEY}_${this.role || 'STUDENT'}`
     },
     sendChatRequest(payload) {
-      if (this.isMerchant) {
-        return chatWithMerchantLlmRecommendation(payload)
-      }
-      return chatWithLlmRecommendation(payload)
+      return chatWithDishLlmRecommendation(payload)
     },
     scrollToBottom() {
       this.scrollIntoView = `msg-${Math.max(this.messages.length - 1, 0)}`

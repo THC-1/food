@@ -147,8 +147,12 @@ export function drawLottery(mode = 'RANDOM', condition = {}) {
   return request({ url: map[mode], method: 'POST', auth: true, data: { drawMode: mode, ...condition } })
 }
 
+export function chatWithDishLlmRecommendation(payload) {
+  return request({ url: '/api/v1/llm-recommendations/dish-chat', method: 'POST', auth: true, data: payload })
+}
+
 export function chatWithLlmRecommendation(payload) {
-  return request({ url: '/api/v1/llm-recommendations/student-chat', method: 'POST', auth: true, data: payload })
+  return chatWithDishLlmRecommendation(payload)
 }
 
 export function recordLotteryAction(recordId, resultAction) {
