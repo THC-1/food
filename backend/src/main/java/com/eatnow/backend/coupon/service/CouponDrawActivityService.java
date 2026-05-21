@@ -1,6 +1,7 @@
 package com.eatnow.backend.coupon.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.eatnow.backend.common.exception.BusinessException;
 import com.eatnow.backend.common.utils.SecurityUtils;
 import com.eatnow.backend.coupon.entity.CouponDrawPool;
@@ -15,6 +16,7 @@ import com.eatnow.backend.coupon.mapper.CouponDrawRecordMapper;
 import com.eatnow.backend.coupon.mapper.CouponTemplateMapper;
 import com.eatnow.backend.coupon.mapper.UserCouponMapper;
 import com.eatnow.backend.coupon.vo.CouponDrawResultVo;
+import com.eatnow.backend.coupon.vo.CouponDrawHomeVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -39,9 +41,21 @@ public class CouponDrawActivityService {
     private final CouponTemplateMapper templateMapper;
     private final UserCouponMapper userCouponMapper;
     private final CouponPointService pointService;
+    private final CouponExchangeService exchangeService;
     private final CouponDrawSelector selector;
     private final CouponTemplateIssuer issuer;
     private final UserCouponVoFactory userCouponVoFactory;
+
+    public CouponDrawHomeVo home() {
+        Long userId = SecurityUtils.getCurrentUserId();
+        CouponDrawRecord record = findTodayRecord(userId, LocalDate.now());
+        CouponDrawHomeVo home = new CouponDrawHomeVo();
+        home.setCanDrawToday(record == null);
+        home.setTodayResult(record == null ? null : toResult(record));
+        home.setPointBalance(pointService.balanceOf(userId));
+        home.setExchangePreview(exchangeService.preview(3));
+        return home;
+    }
 
     @Transactional
     public CouponDrawResultVo drawToday() {
@@ -64,15 +78,19 @@ public class CouponDrawActivityService {
     }
 
     private void rejectExistingRecord(Long userId, LocalDate drawDate) {
-        CouponDrawRecord existing = drawRecordMapper.selectOne(
+        CouponDrawRecord existing = findTodayRecord(userId, drawDate);
+        if (existing != null) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "already drew today");
+        }
+    }
+
+    private CouponDrawRecord findTodayRecord(Long userId, LocalDate drawDate) {
+        return drawRecordMapper.selectOne(
                 new LambdaQueryWrapper<CouponDrawRecord>()
                         .eq(CouponDrawRecord::getUserId, userId)
                         .eq(CouponDrawRecord::getDrawDate, drawDate)
                         .last("LIMIT 1")
         );
-        if (existing != null) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, "already drew today");
-        }
     }
 
     private CouponDrawPool getActivePool() {
@@ -132,12 +150,32 @@ public class CouponDrawActivityService {
             throw new BusinessException(HttpStatus.SERVICE_UNAVAILABLE, "coupon template is unavailable");
         }
 
+        deductInventory(item);
         UserCoupon coupon = issuer.issue(userId, template, "COUPON_DRAW", LocalDateTime.now());
         userCouponMapper.insert(coupon);
         CouponDrawRecord record = createRecord(userId, pool, item, drawDate);
         record.setUserCouponId(coupon.getId());
         drawRecordMapper.insert(record);
         return CouponDrawResultVo.coupon(record.getId(), userCouponVoFactory.from(coupon));
+    }
+
+    private void deductInventory(CouponDrawPoolItem item) {
+        if (item.getRemainingStock() == null) {
+            return;
+        }
+        if (item.getRemainingStock() <= 0) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "coupon prize is sold out");
+        }
+        int affected = drawPoolItemMapper.update(
+                null,
+                new LambdaUpdateWrapper<CouponDrawPoolItem>()
+                        .eq(CouponDrawPoolItem::getId, item.getId())
+                        .gt(CouponDrawPoolItem::getRemainingStock, 0)
+                        .setSql("remaining_stock = remaining_stock - 1")
+        );
+        if (affected == 0) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "coupon prize is sold out");
+        }
     }
 
     private CouponDrawRecord createRecord(
@@ -154,5 +192,16 @@ public class CouponDrawActivityService {
         record.setResultType(item.getResultType());
         record.setPointAmount(0);
         return record;
+    }
+
+    private CouponDrawResultVo toResult(CouponDrawRecord record) {
+        if (RESULT_TYPE_POINT_COMPENSATION.equals(record.getResultType())) {
+            return CouponDrawResultVo.pointCompensation(record.getId(), record.getPointAmount(), null);
+        }
+        if (RESULT_TYPE_COUPON.equals(record.getResultType()) && record.getUserCouponId() != null) {
+            UserCoupon coupon = userCouponMapper.selectById(record.getUserCouponId());
+            return CouponDrawResultVo.coupon(record.getId(), coupon == null ? null : userCouponVoFactory.from(coupon));
+        }
+        return null;
     }
 }

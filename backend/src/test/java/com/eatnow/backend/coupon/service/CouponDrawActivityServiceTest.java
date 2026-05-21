@@ -5,13 +5,18 @@ import com.eatnow.backend.common.exception.BusinessException;
 import com.eatnow.backend.coupon.entity.CouponDrawPool;
 import com.eatnow.backend.coupon.entity.CouponDrawPoolItem;
 import com.eatnow.backend.coupon.entity.CouponDrawRecord;
+import com.eatnow.backend.coupon.entity.CouponTemplate;
 import com.eatnow.backend.coupon.entity.PointAccount;
+import com.eatnow.backend.coupon.entity.UserCoupon;
 import com.eatnow.backend.coupon.mapper.CouponDrawPoolItemMapper;
 import com.eatnow.backend.coupon.mapper.CouponDrawPoolMapper;
 import com.eatnow.backend.coupon.mapper.CouponDrawRecordMapper;
 import com.eatnow.backend.coupon.mapper.CouponTemplateMapper;
 import com.eatnow.backend.coupon.mapper.UserCouponMapper;
+import com.eatnow.backend.coupon.vo.CouponDrawHomeVo;
 import com.eatnow.backend.coupon.vo.CouponDrawResultVo;
+import com.eatnow.backend.coupon.vo.CouponExchangePreviewVo;
+import com.eatnow.backend.coupon.vo.UserCouponVo;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -35,6 +40,7 @@ class CouponDrawActivityServiceTest {
     private final CouponTemplateMapper templateMapper = mock(CouponTemplateMapper.class);
     private final UserCouponMapper userCouponMapper = mock(UserCouponMapper.class);
     private final CouponPointService pointService = mock(CouponPointService.class);
+    private final CouponExchangeService exchangeService = mock(CouponExchangeService.class);
     private final CouponDrawSelector selector = mock(CouponDrawSelector.class);
     private final CouponTemplateIssuer issuer = mock(CouponTemplateIssuer.class);
     private final UserCouponVoFactory userCouponVoFactory = mock(UserCouponVoFactory.class);
@@ -45,6 +51,7 @@ class CouponDrawActivityServiceTest {
             templateMapper,
             userCouponMapper,
             pointService,
+            exchangeService,
             selector,
             issuer,
             userCouponVoFactory
@@ -86,6 +93,47 @@ class CouponDrawActivityServiceTest {
         verify(drawRecordMapper).insert(any(CouponDrawRecord.class));
     }
 
+    @Test
+    void homeReturnsDailyAvailabilityPointBalanceAndExchangePreview() {
+        loginStudent(8L);
+        when(drawRecordMapper.selectOne(any())).thenReturn(null);
+        when(pointService.balanceOf(8L)).thenReturn(45);
+        when(exchangeService.preview(3)).thenReturn(List.of(preview(3001L)));
+
+        CouponDrawHomeVo home = drawService.home();
+
+        assertThat(home.getCanDrawToday()).isTrue();
+        assertThat(home.getPointBalance()).isEqualTo(45);
+        assertThat(home.getExchangePreview()).extracting(CouponExchangePreviewVo::getId).containsExactly(3001L);
+    }
+
+    @Test
+    void couponResultDeductsPrizeInventoryAndIssuesCoupon() {
+        loginStudent(8L);
+        CouponDrawPool pool = activePool(5L);
+        CouponDrawPoolItem item = couponItem(9L, 5L, 18L);
+        CouponTemplate template = template(18L);
+        UserCoupon coupon = new UserCoupon();
+        coupon.setId(66L);
+        UserCouponVo couponVo = new UserCouponVo();
+        couponVo.setId(66L);
+        when(drawRecordMapper.selectOne(any())).thenReturn(null);
+        when(drawPoolMapper.selectOne(any())).thenReturn(pool);
+        when(drawPoolItemMapper.selectList(any())).thenReturn(List.of(item));
+        when(selector.select(anyList(), any())).thenReturn(item);
+        when(templateMapper.selectOne(any())).thenReturn(template);
+        when(drawPoolItemMapper.update(any(), any())).thenReturn(1);
+        when(issuer.issue(any(), any(), any(), any())).thenReturn(coupon);
+        when(userCouponVoFactory.from(coupon)).thenReturn(couponVo);
+
+        CouponDrawResultVo result = drawService.drawToday();
+
+        assertThat(result.getResultType()).isEqualTo("COUPON");
+        assertThat(result.getCoupon().getId()).isEqualTo(66L);
+        verify(drawPoolItemMapper).update(any(), any());
+        verify(userCouponMapper).insert(coupon);
+    }
+
     private CouponDrawPool activePool(Long id) {
         CouponDrawPool pool = new CouponDrawPool();
         pool.setId(id);
@@ -104,11 +152,36 @@ class CouponDrawActivityServiceTest {
         return item;
     }
 
+    private CouponDrawPoolItem couponItem(Long id, Long poolId, Long templateId) {
+        CouponDrawPoolItem item = new CouponDrawPoolItem();
+        item.setId(id);
+        item.setPoolId(poolId);
+        item.setStatus("ACTIVE");
+        item.setResultType("COUPON");
+        item.setCouponTemplateId(templateId);
+        item.setRemainingStock(1);
+        item.setWeight(1);
+        return item;
+    }
+
+    private CouponTemplate template(Long id) {
+        CouponTemplate template = new CouponTemplate();
+        template.setId(id);
+        template.setStatus("ACTIVE");
+        return template;
+    }
+
     private PointAccount account(Long userId, int balance) {
         PointAccount account = new PointAccount();
         account.setUserId(userId);
         account.setBalance(balance);
         return account;
+    }
+
+    private CouponExchangePreviewVo preview(Long id) {
+        CouponExchangePreviewVo preview = new CouponExchangePreviewVo();
+        preview.setId(id);
+        return preview;
     }
 
     private void loginStudent(Long userId) {

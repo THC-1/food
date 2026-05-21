@@ -1,11 +1,13 @@
 package com.eatnow.backend.coupon.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.eatnow.backend.common.exception.BusinessException;
 import com.eatnow.backend.coupon.entity.PointAccount;
 import com.eatnow.backend.coupon.entity.PointLedger;
 import com.eatnow.backend.coupon.mapper.PointAccountMapper;
 import com.eatnow.backend.coupon.mapper.PointLedgerMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -21,6 +23,21 @@ public class CouponPointService {
         pointAccountMapper.updateById(account);
         writeLedger(userId, amount, account.getBalance(), sourceType, sourceId, remark);
         return account;
+    }
+
+    public PointAccount deduct(Long userId, int amount, String sourceType, Long sourceId, String remark) {
+        PointAccount account = getOrCreate(userId);
+        if (account.getBalance() < amount) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "points are insufficient");
+        }
+        account.setBalance(account.getBalance() - amount);
+        pointAccountMapper.updateById(account);
+        writeLedger(userId, -amount, account.getBalance(), sourceType, sourceId, remark);
+        return account;
+    }
+
+    public Integer balanceOf(Long userId) {
+        return getOrCreate(userId).getBalance();
     }
 
     private PointAccount getOrCreate(Long userId) {

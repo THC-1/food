@@ -36,4 +36,21 @@ class CouponPointServiceTest {
                         && ledger.getBalanceAfter() == 15
                         && "COUPON_DRAW_MISS".equals(ledger.getSourceType())));
     }
+
+    @Test
+    void deductsExchangeCostAndWritesNegativeLedger() {
+        PointAccount account = new PointAccount();
+        account.setId(11L);
+        account.setUserId(8L);
+        account.setBalance(120);
+        when(pointAccountMapper.selectOne(any())).thenReturn(account);
+
+        PointAccount updated = pointService.deduct(8L, 100, "COUPON_EXCHANGE", 12L, "Coupon point exchange");
+
+        assertThat(updated.getBalance()).isEqualTo(20);
+        verify(pointLedgerMapper).insert(org.mockito.ArgumentMatchers.<PointLedger>argThat(ledger ->
+                ledger.getChangeAmount() == -100
+                        && ledger.getBalanceAfter() == 20
+                        && "COUPON_EXCHANGE".equals(ledger.getSourceType())));
+    }
 }
