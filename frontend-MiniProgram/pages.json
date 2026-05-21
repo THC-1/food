@@ -47,7 +47,32 @@
     {
       "path": "pages/lottery/index",
       "style": {
-        "navigationBarTitleText": "今天吃什么"
+        "navigationBarTitleText": "今天吃什么",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/coupon-draw/index",
+      "style": {
+        "navigationBarTitleText": "每日抽券"
+      }
+    },
+    {
+      "path": "pages/coupon-exchange/index",
+      "style": {
+        "navigationBarTitleText": "积分换券"
+      }
+    },
+    {
+      "path": "pages/lottery-rules/index",
+      "style": {
+        "navigationBarTitleText": "抽签规则"
+      }
+    },
+    {
+      "path": "pages/order-confirm/index",
+      "style": {
+        "navigationBarTitleText": "确认订单"
       }
     },
     {
@@ -103,7 +128,7 @@
   "tabBar": {
     "color": "#8A7A68",
     "selectedColor": "#E94B35",
-    "backgroundColor": "#FFFDF7",
+    "backgroundColor": "#FFFFFF",
     "borderStyle": "white",
     "list": [
       {

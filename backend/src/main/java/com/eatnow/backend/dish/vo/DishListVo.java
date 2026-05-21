@@ -17,6 +17,9 @@ public class DishListVo {
     private BigDecimal price;
     private Long categoryId;
     private String categoryName;
+    private String canteenName;
+    private String stallName;
+    private String merchantName;
     private BigDecimal score;
     private String status;
     private List<String> images;

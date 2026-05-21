@@ -25,6 +25,9 @@
         <if test="query.merchantId != null">
             AND d.merchant_id = #{query.merchantId}
         </if>
+        <if test="query.excludeId != null">
+            AND d.id != #{query.excludeId}
+        </if>
         <if test="query.categoryId != null">
             AND d.category_id = #{query.categoryId}
         </if>
@@ -87,6 +90,9 @@
             d.price,
             d.category_id AS categoryId,
             cg.name AS categoryName,
+            c.name AS canteenName,
+            s.name AS stallName,
+            m.name AS merchantName,
             d.average_score AS score,
             d.status,
             d.view_count AS viewCount,
@@ -94,7 +100,14 @@
             d.review_count AS commentCount
         <include refid="DishBaseJoins"/>
         <include refid="DishBaseFilters"/>
-        ORDER BY d.average_score DESC, d.id DESC
+        <choose>
+            <when test="query.sort == 'random'">
+                ORDER BY RAND()
+            </when>
+            <otherwise>
+                ORDER BY d.average_score DESC, d.id DESC
+            </otherwise>
+        </choose>
         LIMIT #{offset}, #{size}
     </select>
 

@@ -102,6 +102,8 @@ public class DishQueryService {
         normalized.setMinScore(query.getMinScore());
         normalized.setKeyword(StringUtils.hasText(query.getKeyword()) ? query.getKeyword().trim() : null);
         normalized.setStatus(StringUtils.hasText(query.getStatus()) ? query.getStatus().trim() : null);
+        normalized.setSort(normalizeSort(query.getSort()));
+        normalized.setExcludeId(query.getExcludeId());
         normalized.setManage(Boolean.TRUE.equals(query.getManage()));
         if (Boolean.TRUE.equals(normalized.getManage())) {
             normalized.setMerchantId(getCurrentMerchantId());
@@ -109,6 +111,17 @@ public class DishQueryService {
         normalized.setPage(query.getPage() == null ? 1 : query.getPage());
         normalized.setSize(query.getSize() == null ? 10 : query.getSize());
         return normalized;
+    }
+
+    private String normalizeSort(String sort) {
+        if (!StringUtils.hasText(sort)) {
+            return "score_desc";
+        }
+        String normalized = sort.trim();
+        if ("score_desc".equals(normalized) || "random".equals(normalized)) {
+            return normalized;
+        }
+        throw new BusinessException(HttpStatus.BAD_REQUEST, "Unsupported dish sort");
     }
 
     private Long getCurrentMerchantId() {

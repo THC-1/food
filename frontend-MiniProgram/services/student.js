@@ -159,6 +159,46 @@ export function fetchLotteryRecords() {
   return request({ url: '/api/v1/lottery/records', auth: true, params: { page: 1, size: 10 } })
 }
 
+export function claimLotteryCoupon(recordId) {
+  return request({ url: `/api/v1/coupons/lottery-records/${recordId}/claim`, method: 'POST', auth: true })
+}
+
+export function fetchCoupons(status = 'UNUSED') {
+  return request({ url: '/api/v1/coupons', auth: true, params: { status } })
+}
+
+export function fetchCouponDrawHome() {
+  return request({ url: '/api/v1/coupon-draw/home', auth: true })
+}
+
+export function drawDailyCoupon() {
+  return request({ url: '/api/v1/coupon-draw/draw', method: 'POST', auth: true })
+}
+
+export function fetchCouponExchangeItems() {
+  return request({ url: '/api/v1/coupon-exchange/items', auth: true })
+}
+
+export function redeemCouponExchangeItem(id) {
+  return request({ url: `/api/v1/coupon-exchange/items/${id}/redeem`, method: 'POST', auth: true })
+}
+
+export function previewOrder(payload) {
+  return request({ url: '/api/v1/orders/preview', method: 'POST', auth: true, data: payload })
+}
+
+export function createOrder(payload) {
+  return request({ url: '/api/v1/orders', method: 'POST', auth: true, data: payload })
+}
+
+export function mockPayOrder(id) {
+  return request({ url: `/api/v1/orders/${id}/mock-pay`, method: 'POST', auth: true })
+}
+
+export function fetchOrders(params = {}) {
+  return request({ url: '/api/v1/orders', auth: true, params: { page: 1, size: 10, ...params } })
+}
+
 export function fetchFavorites(params = {}) {
   return request({ url: '/api/v1/favorites', auth: true, params: { page: 1, size: 10, ...params } })
 }

@@ -132,6 +132,22 @@
       <view v-if="!history.length" class="empty">还没有抽签记录。</view>
     </view>
 
+    <view v-if="loggedIn && activeTab === 'orders'" class="list">
+      <view v-for="order in orders" :key="order.id" class="order-card" @tap="goDetail(order.dishId)">
+        <view>
+          <text class="mini-title">{{ order.dishName }}</text>
+          <text class="mini-sub">{{ order.canteenName }} · {{ order.merchantName }}</text>
+          <text class="mini-sub">订单号 {{ order.orderNo }}</text>
+        </view>
+        <view class="order-side">
+          <text class="history-price">¥{{ order.payAmount }}</text>
+          <text class="order-status">{{ orderStatusText(order) }}</text>
+          <text v-if="order.takeNo" class="take-no">取餐码 {{ order.takeNo }}</text>
+        </view>
+      </view>
+      <view v-if="!orders.length" class="empty">还没有订单记录。</view>
+    </view>
+
     <view v-if="loggedIn && activeTab === 'posts'" class="list">
       <view v-for="post in myPosts" :key="post.id" class="mini-card" @tap="goPostDetail(post.id, true)">
         <view class="food-art mini-art"><text>{{ shortName(post.foodName || post.title) }}</text></view>
@@ -147,7 +163,7 @@
 </template>
 
 <script>
-import { deleteEatList, deleteFavorite, deletePost, fetchEatList, fetchFavorites, fetchLotteryRecords, fetchMyPosts, fetchPreferences, fetchProfile, logout, markEatListEaten, studentLogin, updatePreferences, updateProfile, uploadStudentImage } from '../../services/student.js'
+import { deleteEatList, deleteFavorite, deletePost, fetchEatList, fetchFavorites, fetchLotteryRecords, fetchMyPosts, fetchOrders, fetchPreferences, fetchProfile, logout, markEatListEaten, studentLogin, updatePreferences, updateProfile, uploadStudentImage } from '../../services/student.js'
 import { assetUrl, hasToken } from '../../utils/request.js'
 
 export default {
@@ -175,11 +191,13 @@ export default {
         { label: '收藏', value: 'favorite' },
         { label: '想吃', value: 'eatList' },
         { label: '抽签', value: 'history' },
+        { label: '订单', value: 'orders' },
         { label: '分享', value: 'posts' }
       ],
       favorites: [],
       eatList: [],
       history: [],
+      orders: [],
       myPosts: []
     }
   },
@@ -197,6 +215,7 @@ export default {
         this.favorites = []
         this.eatList = []
         this.history = []
+        this.orders = []
         this.myPosts = []
         return
       }
@@ -219,6 +238,7 @@ export default {
         this.favorites = []
         this.eatList = []
         this.history = []
+        this.orders = []
         this.myPosts = []
         uni.showToast({ title: error.message || '加载失败', icon: 'none' })
         return false
@@ -226,15 +246,17 @@ export default {
     },
     async loadLists() {
       if (!this.loggedIn) return
-      const [favorites, eatList, history, posts] = await Promise.all([
+      const [favorites, eatList, history, orders, posts] = await Promise.all([
         fetchFavorites({ size: 50 }),
         fetchEatList(),
         fetchLotteryRecords(),
+        fetchOrders({ size: 20 }),
         fetchMyPosts({ size: 20 })
       ])
       this.favorites = favorites.records || []
       this.eatList = eatList.records || []
       this.history = history.records || []
+      this.orders = orders.records || []
       this.myPosts = posts.records || []
     },
     async login() {
@@ -419,6 +441,17 @@ export default {
     actionText(action) {
       const map = { ACCEPT: '就吃它', FAVORITE: '已收藏', SKIP: '跳过' }
       return map[action] || '看过'
+    },
+    orderStatusText(order) {
+      if (!order) return ''
+      if (order.payStatus === 'UNPAID') return '待支付'
+      const map = {
+        WAITING_PAY: '待支付',
+        PREPARING: '备餐中',
+        COMPLETED: '已完成',
+        CANCELLED: '已取消'
+      }
+      return map[order.orderStatus] || order.orderStatus || '订单'
     }
   }
 }
@@ -715,7 +748,8 @@ export default {
   font-size: 23rpx;
 }
 
-.history-card {
+.history-card,
+.order-card {
   justify-content: space-between;
 }
 
@@ -723,5 +757,33 @@ export default {
   color: #e94b35;
   font-size: 29rpx;
   font-weight: 900;
+}
+
+.order-card {
+  display: flex;
+  align-items: center;
+  padding: 20rpx;
+  border-radius: 26rpx;
+  background: #fffdf7;
+  border: 2rpx solid rgba(43, 33, 24, 0.08);
+}
+
+.order-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8rpx;
+  margin-left: 18rpx;
+}
+
+.order-status,
+.take-no {
+  color: #7fbd41;
+  font-size: 22rpx;
+  font-weight: 900;
+}
+
+.take-no {
+  color: #8a7a68;
 }
 </style>
