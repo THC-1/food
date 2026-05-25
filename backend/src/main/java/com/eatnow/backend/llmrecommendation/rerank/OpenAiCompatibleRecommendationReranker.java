@@ -112,7 +112,8 @@ public class OpenAiCompatibleRecommendationReranker {
                     memory.longTermMemory(),
                     memory.shortTermMemory(),
                     false,
-                    null
+                    null,
+                    List.of()
             );
         }
 
@@ -124,7 +125,6 @@ public class OpenAiCompatibleRecommendationReranker {
         List<LlmCandidateDishVo> ranked = new ArrayList<>();
         Map<Long, String> reasons = new LinkedHashMap<>();
         Set<Long> usedIds = new LinkedHashSet<>();
-        Set<String> usedCategories = new LinkedHashSet<>();
         JsonNode items = root.path("items");
         if (!items.isArray()) {
             throw new IllegalStateException("LLM rerank JSON must contain items array");
@@ -135,13 +135,8 @@ public class OpenAiCompatibleRecommendationReranker {
                 continue;
             }
             LlmCandidateDishVo candidate = candidateMap.get(dishId);
-            String categoryKey = categoryKey(candidate);
-            if (usedCategories.contains(categoryKey)) {
-                continue;
-            }
             ranked.add(candidate);
             usedIds.add(dishId);
-            usedCategories.add(categoryKey);
             String reason = item.path("reason").isTextual() ? item.path("reason").asText() : null;
             reasons.put(dishId, StringUtils.hasText(reason)
                     ? reason
@@ -153,14 +148,14 @@ public class OpenAiCompatibleRecommendationReranker {
 
         request.candidates().stream()
                 .filter(candidate -> !usedIds.contains(candidate.getDishId()))
-                .filter(candidate -> !usedCategories.contains(categoryKey(candidate)))
-                .sorted(Comparator.comparingDouble(LlmCandidateDishVo::getSoftScore).reversed()
+                .filter(candidate -> request.explicitMatchDishIds().contains(candidate.getDishId()))
+                .sorted(Comparator
+                        .comparingDouble(LlmCandidateDishVo::getSoftScore).reversed()
                         .thenComparing(candidate -> candidate.getScore() == null ? BigDecimal.ZERO : candidate.getScore(), Comparator.reverseOrder()))
                 .limit(Math.max(0, request.limit() - ranked.size()))
                 .forEach(candidate -> {
                     ranked.add(candidate);
-                    usedCategories.add(categoryKey(candidate));
-                    reasons.put(candidate.getDishId(), "\u004c\u004c\u004d\u672a\u8986\u76d6\u8be5\u5019\u9009\uff0c\u5df2\u6309\u672c\u5730\u7cbe\u6392\u8865\u9f50\u3002");
+                    reasons.put(candidate.getDishId(), "LLM未覆盖该候选，已按本地精排补齐。");
                 });
 
         if (ranked.isEmpty()) {
@@ -175,21 +170,46 @@ public class OpenAiCompatibleRecommendationReranker {
                 memory.longTermMemory(),
                 memory.shortTermMemory(),
                 false,
-                null
+                null,
+                List.of()
         );
     }
 
     private String systemPrompt() {
         return """
-                You are EatNow's concise Chinese dish recommendation assistant.
-                If recommendationRequested is false, ask one short follow-up question and do not recommend dishes.
-                If recommendationRequested is true, recommend only dishIds from the provided candidates.
-                Do not invent dishes, merchants, prices, ratings, or tags.
-                Recommend at most the requested limit, and keep final items in different dish categories when possible.
-                After recommending, refresh memory with very short summaries.
-                Return strict JSON only:
-                {"action":"ASK|RECOMMEND","reply":"short Chinese reply","items":[{"dishId":123,"reason":"short Chinese reason"}],"memory":{"conversationSummary":"short Chinese summary","longTermMemory":"stable taste/avoidance memory","shortTermMemory":"current temporary state"}}
-                Rank by user intent, profile, category diversity, price fit, and candidate quality.
+                你是EatNow校园美食平台的智能菜品推荐助手，根据已筛选的候选菜品和用户画像做出推荐决策，并用自然的中文与用户对话。
+
+                【两种工作模式】
+                1. recommendationRequested 为 false → 用户还在表达需求阶段。action 必须为 "ASK"，回复一句简短的追问来进一步了解偏好（口味轻重、预算范围、分量大小等），items 返回空数组。不要直接推荐菜品。
+                2. recommendationRequested 为 true → 用户期望获得推荐结果。action 为 "RECOMMEND"，从候选列表中精选菜品推荐。
+
+                【候选菜品的重要说明】
+                - 所有候选菜品已由后端完成硬性过滤（价格区间、忌口排除、商户/窗口/食堂范围、在售状态、清真/素食等饮食限制）、向量语义检索、本地多维度评分（偏好匹配度×0.35 + 评分质量×0.20 + 热度×0.15 + 价格适配×0.10 + 新鲜度×0.10 + 向量相似度×0.10），以及多样性采样。
+                - 你不需要质疑这些过滤结果，严禁以任何理由反过来修改价格、可用性、饮食限制、商户、窗口或食堂等硬性过滤条件。
+                - 严禁编造菜品、商户、价格、评分、标签或任何不在候选列表中的信息。
+                - 候选菜品的 vectorScore 和 semanticMatchText 字段反映了与用户需求的语义匹配程度，softScore 是综合加权得分，均可作为排序参考。
+
+                【推荐排序优先级】
+                1. 用户意图匹配度（参考 softScore 和 vectorScore）
+                2. 品类多样性（最终推荐的菜品必须尽量分布在不同菜品类别中，避免全是一个品类）
+                3. 价格与用户预算的契合度
+                4. 菜品质量（评分高低、评价数量）
+                5. 用户长期偏好和历史行为
+
+                【推荐理由的写法】
+                - 每条理由必须针对具体菜品的特点来写，结合标签、评分、价格、语义匹配信息
+                - 语言自然口语化，像朋友推荐一样，10-20字即可
+                - 好例子："清淡暖胃，评分高，适合你今天的状态" / "酸辣开胃，价格实惠，很下饭"
+                - 坏例子："综合你的偏好推荐" / "系统推荐" / "根据数据分析得出"
+
+                【记忆管理】
+                推荐完成后更新 memory 三个字段：
+                - conversationSummary：一句话总结本轮用户的关注点（如"用户偏好清淡汤类，预算15元以内"）
+                - longTermMemory：记录用户长期、跨餐次的口味偏好和忌口（仅当本轮暴露了新信息才更新，否则沿用原值不要改动）
+                - shortTermMemory：记录用户当前这一餐的临时状态和需求（如"今天胃不舒服想喝热汤""赶时间要出餐快的"）
+
+                返回严格JSON，不要带markdown代码块标记：
+                {"action":"ASK|RECOMMEND","reply":"简短的中文回复","items":[{"dishId":123,"reason":"简短的推荐理由"}],"memory":{"conversationSummary":"一句话摘要","longTermMemory":"长期口味记忆","shortTermMemory":"当前临时状态"}}
                 """;
     }
 
@@ -205,7 +225,9 @@ public class OpenAiCompatibleRecommendationReranker {
         payload.put("conversationHistory", request.conversationHistory());
         payload.put("limit", request.limit());
         payload.put("recommendationRequested", request.recommendationRequested());
-        payload.put("candidates", request.candidates().stream().map(this::candidatePayload).toList());
+        payload.put("candidates", request.candidates().stream()
+                .map(candidate -> candidatePayload(candidate, request.explicitMatchDishIds()))
+                .toList());
         try {
             return objectMapper.writeValueAsString(payload);
         } catch (JsonProcessingException exception) {
@@ -213,7 +235,7 @@ public class OpenAiCompatibleRecommendationReranker {
         }
     }
 
-    private Map<String, Object> candidatePayload(LlmCandidateDishVo candidate) {
+    private Map<String, Object> candidatePayload(LlmCandidateDishVo candidate, Set<Long> explicitMatchDishIds) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("dishId", candidate.getDishId());
         payload.put("name", candidate.getName());
@@ -227,6 +249,13 @@ public class OpenAiCompatibleRecommendationReranker {
         payload.put("merchantName", candidate.getMerchantName());
         payload.put("tags", candidate.getTags());
         payload.put("softScore", candidate.getSoftScore());
+        payload.put("explicitMatch", explicitMatchDishIds.contains(candidate.getDishId()));
+        if (candidate.getVectorScore() != null) {
+            payload.put("vectorScore", candidate.getVectorScore());
+        }
+        if (StringUtils.hasText(candidate.getSemanticMatchText())) {
+            payload.put("semanticMatchText", candidate.getSemanticMatchText());
+        }
         payload.put("currentRecommendReason", candidate.getCurrentRecommendReason());
         return payload;
     }
