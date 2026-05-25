@@ -209,7 +209,7 @@ public class OpenAiCompatibleRecommendationReranker {
                 - shortTermMemory：记录用户当前这一餐的临时状态和需求（如"今天胃不舒服想喝热汤""赶时间要出餐快的"）
 
                 返回严格JSON，不要带markdown代码块标记：
-                {"action":"ASK|RECOMMEND","reply":"简短的中文回复","items":[{"dishId":123,"reason":"简短的推荐理由"}],"memory":{"conversationSummary":"一句话摘要","longTermMemory":"长期口味记忆","shortTermMemory":"当前临时状态"},"foodTerms":["炒饭","酸辣粉"]}
+                {"action":"ASK|RECOMMEND","reply":"简短的中文回复","items":[{"dishId":123,"reason":"简短的推荐理由"}],"memory":{"conversationSummary":"一句话摘要","longTermMemory":"长期口味记忆","shortTermMemory":"当前临时状态","foodTerms":["炒饭","酸辣粉"]}}
 
                 新增【食物术语提取】：
                 - 从用户消息中提取具体菜品名称填入foodTerms字符串数组
