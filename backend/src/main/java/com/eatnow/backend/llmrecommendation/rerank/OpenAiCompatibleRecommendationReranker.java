@@ -113,7 +113,7 @@ public class OpenAiCompatibleRecommendationReranker {
                     memory.shortTermMemory(),
                     false,
                     null,
-                    List.of()
+                    memory.foodTerms()
             );
         }
 
@@ -171,7 +171,7 @@ public class OpenAiCompatibleRecommendationReranker {
                 memory.shortTermMemory(),
                 false,
                 null,
-                List.of()
+                memory.foodTerms()
         );
     }
 
@@ -209,7 +209,16 @@ public class OpenAiCompatibleRecommendationReranker {
                 - shortTermMemory：记录用户当前这一餐的临时状态和需求（如"今天胃不舒服想喝热汤""赶时间要出餐快的"）
 
                 返回严格JSON，不要带markdown代码块标记：
-                {"action":"ASK|RECOMMEND","reply":"简短的中文回复","items":[{"dishId":123,"reason":"简短的推荐理由"}],"memory":{"conversationSummary":"一句话摘要","longTermMemory":"长期口味记忆","shortTermMemory":"当前临时状态"}}
+                {"action":"ASK|RECOMMEND","reply":"简短的中文回复","items":[{"dishId":123,"reason":"简短的推荐理由"}],"memory":{"conversationSummary":"一句话摘要","longTermMemory":"长期口味记忆","shortTermMemory":"当前临时状态"},"foodTerms":["炒饭","酸辣粉"]}
+
+                新增【食物术语提取】：
+                - 从用户消息中提取具体菜品名称填入foodTerms字符串数组
+                - 只提取具体的菜品名（如"炒饭""酸辣粉""鸡排饭""番茄鸡蛋面"）
+                - 不提取口味描述（辣、清淡、酸甜）——口味由系统单独处理
+                - 不提取食材名称（鸡肉、牛肉）——除非用户明确用它指代菜品
+                - 不提取泛指词汇（汤、面、饭）——只提取具体的完整菜名
+                - 用户没有提到具体食物时返回空数组[]
+                - ASK和RECOMMEND模式下都要提取
                 """;
     }
 
@@ -279,13 +288,30 @@ public class OpenAiCompatibleRecommendationReranker {
 
     private MemoryPayload parseMemory(JsonNode memory) {
         if (memory == null || !memory.isObject()) {
-            return new MemoryPayload(null, null, null);
+            return new MemoryPayload(null, null, null, List.of());
         }
         return new MemoryPayload(
                 textOrNull(memory.path("conversationSummary")),
                 textOrNull(memory.path("longTermMemory")),
-                textOrNull(memory.path("shortTermMemory"))
+                textOrNull(memory.path("shortTermMemory")),
+                parseFoodTerms(memory.path("foodTerms"))
         );
+    }
+
+    private List<String> parseFoodTerms(JsonNode foodTermsNode) {
+        if (foodTermsNode == null || !foodTermsNode.isArray()) {
+            return List.of();
+        }
+        List<String> terms = new ArrayList<>();
+        for (JsonNode termNode : foodTermsNode) {
+            if (termNode.isTextual()) {
+                String term = termNode.asText().trim();
+                if (!term.isEmpty()) {
+                    terms.add(term);
+                }
+            }
+        }
+        return terms;
     }
 
     private String textOrNull(JsonNode node) {
@@ -322,6 +348,6 @@ public class OpenAiCompatibleRecommendationReranker {
         return "dish:" + candidate.getDishId();
     }
 
-    private record MemoryPayload(String conversationSummary, String longTermMemory, String shortTermMemory) {
+    private record MemoryPayload(String conversationSummary, String longTermMemory, String shortTermMemory, List<String> foodTerms) {
     }
 }
