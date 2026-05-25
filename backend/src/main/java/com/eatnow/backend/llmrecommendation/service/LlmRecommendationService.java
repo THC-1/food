@@ -155,7 +155,7 @@ public class LlmRecommendationService {
         List<String> llmFoodTerms = rerankResult.foodTerms();
         if (llmFoodTerms != null && !llmFoodTerms.isEmpty()) {
             llmFoodTerms.stream()
-                    .filter(term -> term.length() <= 10)
+                    .filter(term -> term != null && term.length() <= 10)
                     .limit(5)
                     .forEach(term -> finalEffectiveIntent.updatedState().getExplicitFoodTerms().add(term));
         }
