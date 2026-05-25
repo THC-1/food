@@ -16,6 +16,22 @@ create table category
 create index idx_category_status
     on category (status);
 
+create table coupon_draw_pool
+(
+    id         bigint unsigned auto_increment comment 'Primary key'
+        primary key,
+    pool_name  varchar(128)                          not null comment 'Pool display name',
+    status     varchar(16) default 'ACTIVE'          not null comment 'ACTIVE/INACTIVE',
+    created_at datetime    default CURRENT_TIMESTAMP not null comment 'Creation time',
+    updated_at datetime    default CURRENT_TIMESTAMP not null on update CURRENT_TIMESTAMP comment 'Update time',
+    constraint uk_coupon_draw_pool_name
+        unique (pool_name)
+)
+    comment 'Daily coupon draw pools' charset = utf8mb4;
+
+create index idx_coupon_draw_pool_status
+    on coupon_draw_pool (status);
+
 create table lottery_rule
 (
     id             bigint unsigned auto_increment comment 'Primary key'
@@ -307,6 +323,75 @@ create table dish
 )
     comment 'Dish' charset = utf8mb4;
 
+create table coupon_template
+(
+    id                bigint unsigned auto_increment comment 'Primary key'
+        primary key,
+    template_name     varchar(128)                             not null comment 'Coupon template display name',
+    discount_type     varchar(16)                              not null comment 'AMOUNT/PERCENT',
+    threshold_amount  decimal(10, 2) default 0.00              not null comment 'Minimum order amount',
+    discount_amount   decimal(10, 2)                           null comment 'Fixed discount amount',
+    discount_rate     decimal(5, 2)                            null comment 'Percent discount rate',
+    scope_type        varchar(16)    default 'ALL'             not null comment 'ALL/MERCHANT/DISH',
+    scope_merchant_id bigint unsigned                          null comment 'Merchant scope ID',
+    scope_dish_id     bigint unsigned                          null comment 'Dish scope ID',
+    valid_days        int            default 7                 not null comment 'Validity days after issuance',
+    status            varchar(16)    default 'ACTIVE'          not null comment 'ACTIVE/INACTIVE',
+    created_at        datetime       default CURRENT_TIMESTAMP not null comment 'Creation time',
+    updated_at        datetime       default CURRENT_TIMESTAMP not null on update CURRENT_TIMESTAMP comment 'Update time',
+    constraint fk_coupon_template_dish
+        foreign key (scope_dish_id) references dish (id),
+    constraint fk_coupon_template_merchant
+        foreign key (scope_merchant_id) references merchant (id)
+)
+    comment 'Coupon rule templates' charset = utf8mb4;
+
+create table coupon_draw_pool_item
+(
+    id                 bigint unsigned auto_increment comment 'Primary key'
+        primary key,
+    pool_id            bigint unsigned                       not null comment 'Pool ID',
+    result_type        varchar(32)                           not null comment 'COUPON/POINT_COMPENSATION',
+    coupon_template_id bigint unsigned                       null comment 'Coupon template ID for prize result',
+    point_amount       int         default 0                 not null comment 'Point amount for compensation result',
+    weight             int                                   not null comment 'Draw weight',
+    remaining_stock    int                                   null comment 'Null means unlimited stock',
+    status             varchar(16) default 'ACTIVE'          not null comment 'ACTIVE/INACTIVE',
+    sort_order         int         default 0                 not null comment 'Display order',
+    created_at         datetime    default CURRENT_TIMESTAMP not null comment 'Creation time',
+    updated_at         datetime    default CURRENT_TIMESTAMP not null on update CURRENT_TIMESTAMP comment 'Update time',
+    constraint fk_coupon_draw_item_pool
+        foreign key (pool_id) references coupon_draw_pool (id),
+    constraint fk_coupon_draw_item_template
+        foreign key (coupon_template_id) references coupon_template (id)
+)
+    comment 'Weighted coupon draw pool items' charset = utf8mb4;
+
+create index idx_coupon_draw_item_pool_status
+    on coupon_draw_pool_item (pool_id, status, sort_order);
+
+create table coupon_exchange_item
+(
+    id                 bigint unsigned auto_increment comment 'Primary key'
+        primary key,
+    coupon_template_id bigint unsigned                       not null comment 'Redeemable coupon template ID',
+    point_cost         int                                   not null comment 'Point cost',
+    remaining_stock    int                                   null comment 'Null means unlimited stock',
+    status             varchar(16) default 'ACTIVE'          not null comment 'ACTIVE/INACTIVE',
+    sort_order         int         default 0                 not null comment 'Display order',
+    created_at         datetime    default CURRENT_TIMESTAMP not null comment 'Creation time',
+    updated_at         datetime    default CURRENT_TIMESTAMP not null on update CURRENT_TIMESTAMP comment 'Update time',
+    constraint fk_coupon_exchange_template
+        foreign key (coupon_template_id) references coupon_template (id)
+)
+    comment 'Coupon point exchange shelf' charset = utf8mb4;
+
+create index idx_coupon_exchange_item_status
+    on coupon_exchange_item (status, sort_order);
+
+create index idx_coupon_template_status
+    on coupon_template (status);
+
 create index idx_dish_canteen
     on dish (canteen_id);
 
@@ -510,6 +595,40 @@ create index idx_merchant_recommendation_merchant
 
 create index idx_merchant_recommendation_type_status
     on merchant_recommendation (recommend_type, status);
+
+create table point_account
+(
+    id         bigint unsigned auto_increment comment 'Primary key'
+        primary key,
+    user_id    bigint unsigned                    not null comment 'User ID',
+    balance    int      default 0                 not null comment 'Current point balance',
+    created_at datetime default CURRENT_TIMESTAMP not null comment 'Creation time',
+    updated_at datetime default CURRENT_TIMESTAMP not null on update CURRENT_TIMESTAMP comment 'Update time',
+    constraint uk_point_account_user
+        unique (user_id),
+    constraint fk_point_account_user
+        foreign key (user_id) references sys_user (id)
+)
+    comment 'User point balance' charset = utf8mb4;
+
+create table point_ledger
+(
+    id            bigint unsigned auto_increment comment 'Primary key'
+        primary key,
+    user_id       bigint unsigned                    not null comment 'User ID',
+    change_amount int                                not null comment 'Signed point change',
+    balance_after int                                not null comment 'Balance after this change',
+    source_type   varchar(32)                        not null comment 'COUPON_DRAW_MISS/COUPON_EXCHANGE/etc.',
+    source_id     bigint unsigned                    null comment 'Source record ID',
+    remark        varchar(255)                       null comment 'Ledger note',
+    created_at    datetime default CURRENT_TIMESTAMP not null comment 'Creation time',
+    constraint fk_point_ledger_user
+        foreign key (user_id) references sys_user (id)
+)
+    comment 'Point balance ledger' charset = utf8mb4;
+
+create index idx_point_ledger_user_created_at
+    on point_ledger (user_id, created_at);
 
 create table review
 (
@@ -824,6 +943,35 @@ create table user_coupon
 )
     comment 'User coupons claimed from lottery and platform activities' charset = utf8mb4;
 
+create table coupon_draw_record
+(
+    id             bigint unsigned auto_increment comment 'Primary key'
+        primary key,
+    user_id        bigint unsigned                    not null comment 'Student user ID',
+    pool_id        bigint unsigned                    not null comment 'Pool ID',
+    pool_item_id   bigint unsigned                    not null comment 'Selected pool item ID',
+    draw_date      date                               not null comment 'Local draw day',
+    result_type    varchar(32)                        not null comment 'COUPON/POINT_COMPENSATION',
+    user_coupon_id bigint unsigned                    null comment 'Issued user coupon ID',
+    point_amount   int      default 0                 not null comment 'Compensation points',
+    created_at     datetime default CURRENT_TIMESTAMP not null comment 'Creation time',
+    updated_at     datetime default CURRENT_TIMESTAMP not null on update CURRENT_TIMESTAMP comment 'Update time',
+    constraint uk_coupon_draw_record_user_day
+        unique (user_id, draw_date),
+    constraint fk_coupon_draw_record_coupon
+        foreign key (user_coupon_id) references user_coupon (id),
+    constraint fk_coupon_draw_record_item
+        foreign key (pool_item_id) references coupon_draw_pool_item (id),
+    constraint fk_coupon_draw_record_pool
+        foreign key (pool_id) references coupon_draw_pool (id),
+    constraint fk_coupon_draw_record_user
+        foreign key (user_id) references sys_user (id)
+)
+    comment 'Daily coupon draw results' charset = utf8mb4;
+
+create index idx_coupon_draw_record_user_created_at
+    on coupon_draw_record (user_id, created_at);
+
 create table meal_order
 (
     id                       bigint unsigned auto_increment comment 'Primary key'
@@ -888,6 +1036,8 @@ create table user_preference
     avoid_tags           varchar(255)                       null comment 'Avoided tags, comma separated',
     created_at           datetime default CURRENT_TIMESTAMP not null comment 'Creation time',
     updated_at           datetime default CURRENT_TIMESTAMP not null on update CURRENT_TIMESTAMP comment 'Update time',
+    long_term_memory     text                               null comment 'LLM-generated long-term taste/avoidance memory',
+    short_term_memory    text                               null comment 'LLM-generated short-term temporary state',
     constraint uk_user_preference_user_id
         unique (user_id),
     constraint fk_user_preference_canteen

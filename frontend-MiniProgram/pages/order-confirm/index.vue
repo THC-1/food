@@ -36,7 +36,10 @@
         </view>
       </view>
 
-      <button class="primary-btn pay-btn" :loading="submitting" @tap="submitOrder">提交订单并模拟支付</button>
+      <view v-if="!paidOrder" class="action-group">
+        <button class="primary-btn pay-btn" :loading="submitting" :disabled="submitting || cancelling" @tap="submitOrder">提交订单并模拟支付</button>
+        <button class="ghost-btn cancel-pay-btn" :loading="cancelling" :disabled="submitting || cancelling" @tap="cancelPayment">取消支付</button>
+      </view>
     </view>
 
     <view v-if="paidOrder" class="success-card">
@@ -48,7 +51,7 @@
 </template>
 
 <script>
-import { createOrder, fetchCoupons, mockPayOrder, previewOrder } from '../../services/student.js'
+import { cancelOrder, createOrder, fetchCoupons, mockPayOrder, previewOrder } from '../../services/student.js'
 import { hasToken } from '../../utils/request.js'
 
 export default {
@@ -62,6 +65,8 @@ export default {
       selectedCoupon: null,
       preview: {},
       submitting: false,
+      cancelling: false,
+      createdOrder: null,
       paidOrder: null
     }
   },
@@ -138,13 +143,7 @@ export default {
       if (!this.requireLogin() || this.submitting) return
       this.submitting = true
       try {
-        const order = await createOrder({
-          dishId: Number(this.dishId),
-          quantity: this.quantity,
-          userCouponId: this.selectedCoupon ? this.selectedCoupon.id : null,
-          sourceLotteryRecordId: this.recordId ? Number(this.recordId) : null,
-          remark: this.remark
-        })
+        const order = await this.ensureOrderCreated()
         this.paidOrder = await mockPayOrder(order.id)
         uni.showToast({ title: '模拟支付成功', icon: 'success' })
       } catch (error) {
@@ -152,6 +151,50 @@ export default {
       } finally {
         this.submitting = false
       }
+    },
+    cancelPayment() {
+      if (this.submitting || this.cancelling) return
+      uni.showModal({
+        title: '取消支付',
+        content: '确定要取消本次支付吗？订单会进入已取消。',
+        confirmText: '确定取消',
+        cancelText: '继续支付',
+        success: async (result) => {
+          if (!result.confirm) return
+          this.cancelling = true
+          try {
+            const order = await this.ensureOrderCreated()
+            await cancelOrder(order.id)
+            uni.showToast({ title: '订单已取消', icon: 'success' })
+            setTimeout(() => {
+              this.leavePage()
+            }, 500)
+          } catch (error) {
+            uni.showToast({ title: error.message || '取消失败', icon: 'none' })
+          } finally {
+            this.cancelling = false
+          }
+        }
+      })
+    },
+    async ensureOrderCreated() {
+      if (this.createdOrder) return this.createdOrder
+      this.createdOrder = await createOrder({
+        dishId: Number(this.dishId),
+        quantity: this.quantity,
+        userCouponId: this.selectedCoupon ? this.selectedCoupon.id : null,
+        sourceLotteryRecordId: this.recordId ? Number(this.recordId) : null,
+        remark: this.remark
+      })
+      return this.createdOrder
+    },
+    leavePage() {
+      const pages = getCurrentPages()
+      if (pages.length > 1) {
+        uni.navigateBack()
+        return
+      }
+      uni.switchTab({ url: '/pages/index/index' })
     },
     money(value) {
       return Number(value || 0).toFixed(2)
@@ -284,8 +327,13 @@ export default {
   font-weight: 900;
 }
 
-.pay-btn {
+.action-group {
   margin-top: 28rpx;
+}
+
+.cancel-pay-btn {
+  margin-top: 18rpx;
+  color: #8a7a68;
 }
 
 .success-card {

@@ -9,6 +9,7 @@ import LoginView from '@/views/LoginView.vue'
 import ReviewsView from '@/views/ReviewsView.vue'
 import StallsView from '@/views/StallsView.vue'
 import UsersView from '@/views/UsersView.vue'
+import VectorView from '@/views/VectorView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -31,6 +32,7 @@ const router = createRouter({
         { path: 'stalls', name: 'stalls', component: StallsView, meta: { title: '窗口管理' } },
         { path: 'dishes', name: 'dishes', component: DishesView, meta: { title: '菜品管理' } },
         { path: 'reviews', name: 'reviews', component: ReviewsView, meta: { title: '评价管理' } },
+        { path: 'vector', name: 'vector', component: VectorView, meta: { title: '向量索引' } },
       ],
     },
     { path: '/:pathMatch(.*)*', redirect: '/dashboard' },

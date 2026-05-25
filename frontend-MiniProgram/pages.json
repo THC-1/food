@@ -14,6 +14,12 @@
       }
     },
     {
+      "path": "pages/rankings/index",
+      "style": {
+        "navigationBarTitleText": "排行"
+      }
+    },
+    {
       "path": "pages/dishes/index",
       "style": {
         "navigationBarTitleText": "菜品"
@@ -89,6 +95,48 @@
       }
     },
     {
+      "path": "pages/mine-favorites/index",
+      "style": {
+        "navigationBarTitleText": "我的收藏"
+      }
+    },
+    {
+      "path": "pages/mine-history/index",
+      "style": {
+        "navigationBarTitleText": "抽签记录"
+      }
+    },
+    {
+      "path": "pages/mine-orders/index",
+      "style": {
+        "navigationBarTitleText": "我的订单"
+      }
+    },
+    {
+      "path": "pages/mine-order-detail/index",
+      "style": {
+        "navigationBarTitleText": "订单详情"
+      }
+    },
+    {
+      "path": "pages/mine-posts/index",
+      "style": {
+        "navigationBarTitleText": "我的分享"
+      }
+    },
+    {
+      "path": "pages/mine-edit/index",
+      "style": {
+        "navigationBarTitleText": "编辑资料"
+      }
+    },
+    {
+      "path": "pages/mine-preferences/index",
+      "style": {
+        "navigationBarTitleText": "偏好设置"
+      }
+    },
+    {
       "path": "pages/merchant/index/index",
       "style": {
         "navigationBarTitleText": "卖家工作台"
@@ -138,8 +186,8 @@
         "selectedIconPath": "static/tabbar/home-active.png"
       },
       {
-        "pagePath": "pages/canteens/index",
-        "text": "食堂",
+        "pagePath": "pages/rankings/index",
+        "text": "排行",
         "iconPath": "static/tabbar/canteen.png",
         "selectedIconPath": "static/tabbar/canteen-active.png"
       },

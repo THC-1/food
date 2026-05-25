@@ -195,8 +195,20 @@ export function mockPayOrder(id) {
   return request({ url: `/api/v1/orders/${id}/mock-pay`, method: 'POST', auth: true })
 }
 
+export function cancelOrder(id) {
+  return request({ url: `/api/v1/orders/${id}/cancel`, method: 'POST', auth: true })
+}
+
 export function fetchOrders(params = {}) {
   return request({ url: '/api/v1/orders', auth: true, params: { page: 1, size: 10, ...params } })
+}
+
+export function fetchOrderDetail(id) {
+  return request({ url: `/api/v1/orders/${id}`, auth: true })
+}
+
+export function completeOrder(id) {
+  return request({ url: `/api/v1/orders/${id}/complete`, method: 'POST', auth: true })
 }
 
 export function fetchFavorites(params = {}) {

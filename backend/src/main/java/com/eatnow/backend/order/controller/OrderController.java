@@ -43,6 +43,16 @@ public class OrderController {
         return ApiResponse.success(orderService.mockPay(id));
     }
 
+    @PostMapping("/{id}/cancel")
+    public ApiResponse<OrderVo> cancel(@PathVariable Long id) {
+        return ApiResponse.success(orderService.cancel(id));
+    }
+
+    @PostMapping("/{id}/complete")
+    public ApiResponse<OrderVo> complete(@PathVariable Long id) {
+        return ApiResponse.success(orderService.complete(id));
+    }
+
     @GetMapping
     public ApiResponse<PageResult<OrderVo>> listMine(
             @RequestParam(required = false) @Min(1) Integer page,

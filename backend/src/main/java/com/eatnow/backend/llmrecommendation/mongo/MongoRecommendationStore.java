@@ -1,6 +1,7 @@
 package com.eatnow.backend.llmrecommendation.mongo;
 
 import com.eatnow.backend.llmrecommendation.service.LlmUserProfile;
+import com.eatnow.backend.llmrecommendation.intent.ConversationIntentState;
 import com.eatnow.backend.llmrecommendation.vo.MerchantDailyAnalysisSnapshot;
 import com.eatnow.backend.llmrecommendation.vo.LlmRecommendationItemVo;
 import lombok.RequiredArgsConstructor;
@@ -90,6 +91,7 @@ public class MongoRecommendationStore {
         private List<LlmRecommendationItemVo> lastRecommendations = new ArrayList<>();
         private String lastAction;
         private String conversationSummary;
+        private ConversationIntentState intentState;
         private LocalDateTime createdAt;
         private LocalDateTime updatedAt;
 
@@ -147,6 +149,14 @@ public class MongoRecommendationStore {
 
         public void setConversationSummary(String conversationSummary) {
             this.conversationSummary = conversationSummary;
+        }
+
+        public ConversationIntentState getIntentState() {
+            return intentState;
+        }
+
+        public void setIntentState(ConversationIntentState intentState) {
+            this.intentState = intentState;
         }
 
         public LocalDateTime getCreatedAt() {

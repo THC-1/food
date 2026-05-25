@@ -1,6 +1,7 @@
 package com.eatnow.backend.llmrecommendation.mapper;
 
 import com.eatnow.backend.llmrecommendation.dto.LlmRecommendationConstraints;
+import com.eatnow.backend.llmrecommendation.service.DishCandidateFilter;
 import com.eatnow.backend.llmrecommendation.vo.LlmCandidateDishVo;
 import com.eatnow.backend.llmrecommendation.vo.LlmDishImageRelationVo;
 import com.eatnow.backend.llmrecommendation.vo.LlmDishTagRelationVo;
@@ -36,9 +37,26 @@ public interface LlmRecommendationMapper {
             @Param("limit") int limit
     );
 
+    List<LlmCandidateDishVo> selectCandidateDishesByIds(@Param("dishIds") List<Long> dishIds);
+
+    List<Long> selectCandidateDishIds(
+            @Param("filter") DishCandidateFilter filter,
+            @Param("limit") int limit
+    );
+
+    List<Long> selectProtectedCandidateDishIds(
+            @Param("filter") DishCandidateFilter filter,
+            @Param("terms") List<String> terms,
+            @Param("limit") int limit
+    );
+
     List<LlmCandidateDishVo> selectPopularCandidateDishes(@Param("limit") int limit);
 
     List<LlmDishImageRelationVo> selectDishImages(@Param("dishIds") List<Long> dishIds);
 
     List<LlmDishTagRelationVo> selectDishTags(@Param("dishIds") List<Long> dishIds);
+
+    int updateUserProfileMemory(@Param("userId") Long userId,
+                                @Param("longTermMemory") String longTermMemory,
+                                @Param("shortTermMemory") String shortTermMemory);
 }

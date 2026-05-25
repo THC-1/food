@@ -79,6 +79,8 @@ export const api = {
     request(`/admin/dishes/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
   reviews: (params) => request(withQuery('/admin/reviews', params)),
   deleteReview: (id) => request(`/admin/reviews/${id}`, { method: 'DELETE' }),
+  vectorRebuildPreview: () => request('/admin/vector/dishes/rebuild-preview'),
+  vectorRebuild: () => request('/admin/vector/dishes/rebuild', { method: 'POST' }),
 }
 
 export function withQuery(path, params = {}) {

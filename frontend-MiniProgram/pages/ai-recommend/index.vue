@@ -1,8 +1,10 @@
 <template>
   <view class="page ai-page">
     <view class="nav">
-      <view class="back" @tap="goBack"></view>
-      <view>
+      <view class="back-btn" @tap="goBack">
+        <view class="back-icon"></view>
+      </view>
+      <view class="nav-copy">
         <text class="nav-kicker">EatNow</text>
         <text class="nav-title">AI 点餐</text>
       </view>
@@ -11,14 +13,14 @@
 
     <view class="hero">
       <view class="hero-copy">
-        <text class="hero-title">先聊两句，\n再认真选菜</text>
-        <text class="hero-sub">它会记住你常吃的、避开的，也会照顾这一次的小状况。</text>
+        <text class="hero-title">先聊口味，再落到这顿饭</text>
+        <text class="hero-sub">它会结合你的偏好和当前条件，给出更贴近这一餐的建议。</text>
       </view>
-      <view class="plate-scene">
+      <view class="hero-art">
         <view class="plate"></view>
-        <view class="steam one"></view>
-        <view class="steam two"></view>
-        <view class="steam three"></view>
+        <view class="steam steam-a"></view>
+        <view class="steam steam-b"></view>
+        <view class="steam steam-c"></view>
       </view>
     </view>
 
@@ -39,11 +41,15 @@
         v-for="(message, index) in messages"
         :id="`msg-${index}`"
         :key="message.id"
-        class="message-wrap"
+        class="message-row"
         :class="message.role"
       >
         <view class="bubble">
           <text class="bubble-text">{{ message.content }}</text>
+        </view>
+
+        <view v-if="message.recallMeta" class="recall-meta">
+          <text>{{ message.recallMeta }}</text>
         </view>
 
         <view v-if="message.recommendations && message.recommendations.length" class="recommend-list">
@@ -66,14 +72,14 @@
               <text class="dish-reason">{{ dish.recommendReason || '综合你的偏好和当前条件推荐。' }}</text>
               <view class="dish-actions">
                 <text class="dish-score">{{ dish.score || '4.5' }} 分</text>
-                <button v-if="!isMerchant" class="want-btn" @tap.stop="wantEat(dish)">想吃</button>
+                <button v-if="!isMerchant" class="want-btn" @tap.stop="goOrder(dish)">下单</button>
               </view>
             </view>
           </view>
         </view>
       </view>
 
-      <view v-if="sending" id="msg-loading" class="message-wrap assistant">
+      <view v-if="sending" id="msg-loading" class="message-row assistant">
         <view class="bubble loading-bubble">
           <view class="typing-dot"></view>
           <view class="typing-dot"></view>
@@ -104,7 +110,7 @@
 
 <script>
 import { chatWithMerchantLlmRecommendation } from '../../services/merchant.js'
-import { chatWithLlmRecommendation, createEatList } from '../../services/student.js'
+import { chatWithLlmRecommendation } from '../../services/student.js'
 import { assetUrl, hasToken } from '../../utils/request.js'
 
 const CONVERSATION_KEY = 'eatnow_ai_conversation_id'
@@ -186,7 +192,8 @@ export default {
           role: 'assistant',
           content: data.reply || '我再确认一下你的口味和预算。',
           action: data.action || 'ASK',
-          recommendations: data.recommendations || []
+          recommendations: data.recommendations || [],
+          recallMeta: this.buildRecallMeta(data)
         })
       } catch (error) {
         this.moduleUnavailable = true
@@ -203,6 +210,7 @@ export default {
       this.messages.push({
         id: `${Date.now()}-${this.messages.length}`,
         recommendations: [],
+        recallMeta: '',
         ...message
       })
       this.$nextTick(this.scrollToBottom)
@@ -215,6 +223,18 @@ export default {
         return chatWithMerchantLlmRecommendation(payload)
       }
       return chatWithLlmRecommendation(payload)
+    },
+    buildRecallMeta(data) {
+      if (!data) {
+        return ''
+      }
+      if (data.vectorFallbackUsed) {
+        return data.vectorFallbackReason ? `语义搜索回退：${data.vectorFallbackReason}` : '语义搜索回退'
+      }
+      if (data.vectorRecallUsed === true) {
+        return '语义搜索结果'
+      }
+      return '简单筛选结果'
     },
     scrollToBottom() {
       this.scrollIntoView = `msg-${Math.max(this.messages.length - 1, 0)}`
@@ -251,14 +271,11 @@ export default {
       if (!id) return
       uni.navigateTo({ url: `/pages/dish-detail/index?id=${id}` })
     },
-    async wantEat(dish) {
-      if (!this.requireLogin()) return
-      try {
-        await createEatList(dish.dishId)
-        uni.showToast({ title: '已加入想吃', icon: 'success' })
-      } catch (error) {
-        uni.showToast({ title: error.message || '加入失败', icon: 'none' })
-      }
+    goOrder(dish) {
+      if (!this.requireLogin() || !dish || !dish.dishId) return
+      uni.navigateTo({
+        url: `/pages/order-confirm/index?dishId=${dish.dishId}`
+      })
     }
   }
 }
@@ -269,57 +286,54 @@ export default {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  padding: 68rpx 28rpx 24rpx;
+  padding: 24rpx 28rpx 24rpx;
   background:
-    linear-gradient(90deg, rgba(36, 24, 17, 0.04) 1rpx, transparent 1rpx),
-    linear-gradient(180deg, rgba(36, 24, 17, 0.04) 1rpx, transparent 1rpx),
-    radial-gradient(circle at 18% 8%, rgba(255, 214, 78, 0.38), transparent 260rpx),
-    radial-gradient(circle at 82% 18%, rgba(127, 189, 65, 0.22), transparent 260rpx),
-    #fff7ea;
-  background-size: 44rpx 44rpx, 44rpx 44rpx, auto, auto, auto;
+    radial-gradient(circle at 14% 0%, rgba(255, 214, 78, 0.26), transparent 280rpx),
+    radial-gradient(circle at 84% 12%, rgba(127, 189, 65, 0.16), transparent 260rpx),
+    linear-gradient(180deg, #fff7ea 0%, #fffaf2 54%, #f7fbec 100%);
 }
 
 .nav {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 18rpx;
 }
 
-.back {
-  position: relative;
-  width: 58rpx;
-  height: 58rpx;
+.back-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 60rpx;
+  height: 60rpx;
   border-radius: 16rpx;
   background: #fffdf7;
-  border: 2rpx solid rgba(43, 33, 24, 0.1);
+  border: 2rpx solid rgba(43, 33, 24, 0.08);
 }
 
-.back::before {
-  content: "";
-  position: absolute;
-  left: 22rpx;
-  top: 18rpx;
+.back-icon {
   width: 18rpx;
   height: 18rpx;
-  border-left: 5rpx solid #2b2118;
-  border-bottom: 5rpx solid #2b2118;
-  transform: rotate(45deg);
+  border-left: 5rpx solid #241811;
+  border-bottom: 5rpx solid #241811;
+  transform: translateX(3rpx) rotate(45deg);
 }
 
-.nav-kicker,
-.nav-title {
-  display: block;
-  text-align: center;
+.nav-copy {
+  flex: 1;
+  min-width: 0;
 }
 
 .nav-kicker {
-  color: #7f8f2e;
+  display: block;
+  color: #4f8f20;
   font-size: 20rpx;
   font-weight: 900;
   letter-spacing: 0;
 }
 
 .nav-title {
+  display: block;
   margin-top: 2rpx;
   color: #241811;
   font-size: 34rpx;
@@ -327,8 +341,8 @@ export default {
 }
 
 .status-dot {
-  width: 24rpx;
-  height: 24rpx;
+  width: 22rpx;
+  height: 22rpx;
   border-radius: 50%;
   background: #7fbd41;
   box-shadow: 0 0 0 10rpx rgba(127, 189, 65, 0.12);
@@ -340,102 +354,91 @@ export default {
 }
 
 .hero {
-  position: relative;
   display: flex;
-  min-height: 252rpx;
-  margin-top: 26rpx;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18rpx;
+  min-height: 248rpx;
+  margin-top: 22rpx;
   padding: 28rpx;
   overflow: hidden;
-  border-radius: 16rpx;
+  border-radius: 24rpx;
   background:
-    linear-gradient(135deg, rgba(255, 253, 247, 0.96), rgba(255, 238, 195, 0.96)),
+    linear-gradient(135deg, rgba(255, 253, 247, 0.98), rgba(255, 238, 195, 0.96)),
     #fffdf7;
   border: 2rpx solid rgba(43, 33, 24, 0.08);
-  box-shadow: 0 24rpx 40rpx rgba(93, 74, 59, 0.1);
-}
-
-.hero::after {
-  content: "";
-  position: absolute;
-  left: 28rpx;
-  right: 28rpx;
-  bottom: 24rpx;
-  height: 4rpx;
-  background: repeating-linear-gradient(90deg, #e94b35 0 24rpx, transparent 24rpx 36rpx);
-  opacity: 0.42;
+  box-shadow: 0 20rpx 38rpx rgba(93, 74, 59, 0.08);
 }
 
 .hero-copy {
-  position: relative;
-  z-index: 1;
   flex: 1;
+  min-width: 0;
 }
 
 .hero-title {
   display: block;
   color: #241811;
-  font-size: 50rpx;
+  font-size: 48rpx;
   font-weight: 900;
   line-height: 1.08;
 }
 
 .hero-sub {
   display: block;
-  width: 400rpx;
   margin-top: 14rpx;
   color: #6b5644;
   font-size: 24rpx;
-  line-height: 1.42;
+  line-height: 1.45;
 }
 
-.plate-scene {
+.hero-art {
   position: relative;
-  width: 190rpx;
-  height: 190rpx;
-  margin-top: 18rpx;
+  flex: 0 0 182rpx;
+  width: 182rpx;
+  height: 182rpx;
 }
 
 .plate {
   position: absolute;
   right: 0;
-  bottom: 8rpx;
+  bottom: 4rpx;
   width: 156rpx;
   height: 156rpx;
   border-radius: 50%;
   background:
     radial-gradient(circle, #fffdf7 0 34rpx, #ffd64e 35rpx 68rpx, #e94b35 69rpx 78rpx, #fffdf7 79rpx);
-  box-shadow: 0 20rpx 30rpx rgba(233, 75, 53, 0.18);
+  box-shadow: 0 18rpx 30rpx rgba(233, 75, 53, 0.16);
 }
 
 .steam {
   position: absolute;
   top: 0;
   width: 16rpx;
-  height: 70rpx;
   border-radius: 999rpx;
-  background: rgba(127, 189, 65, 0.36);
+  background: rgba(127, 189, 65, 0.3);
   transform: rotate(18deg);
 }
 
-.steam.one {
-  right: 34rpx;
+.steam-a {
+  right: 36rpx;
+  height: 66rpx;
 }
 
-.steam.two {
-  right: 78rpx;
-  height: 92rpx;
-  background: rgba(233, 75, 53, 0.24);
+.steam-b {
+  right: 80rpx;
+  height: 90rpx;
+  background: rgba(233, 75, 53, 0.22);
 }
 
-.steam.three {
-  right: 122rpx;
-  height: 58rpx;
+.steam-c {
+  right: 124rpx;
+  height: 56rpx;
 }
 
 .chips {
   display: flex;
   gap: 14rpx;
-  margin-top: 20rpx;
+  margin-top: 18rpx;
   overflow-x: auto;
   white-space: nowrap;
 }
@@ -453,34 +456,34 @@ export default {
 .chat {
   flex: 1;
   height: 1rpx;
-  margin-top: 20rpx;
+  margin-top: 18rpx;
   padding-bottom: 18rpx;
 }
 
-.message-wrap {
+.message-row {
   margin-bottom: 20rpx;
 }
 
-.message-wrap.user {
+.message-row.user {
   display: flex;
   justify-content: flex-end;
 }
 
-.message-wrap.assistant {
+.message-row.assistant {
   display: block;
 }
 
 .bubble {
   max-width: 560rpx;
   padding: 20rpx 22rpx;
-  border-radius: 16rpx;
+  border-radius: 18rpx;
   border: 2rpx solid rgba(43, 33, 24, 0.08);
 }
 
 .assistant .bubble {
   background: #fffdf7;
   color: #2b2118;
-  box-shadow: 0 12rpx 24rpx rgba(93, 74, 59, 0.08);
+  box-shadow: 0 10rpx 24rpx rgba(93, 74, 59, 0.08);
 }
 
 .user .bubble {
@@ -491,16 +494,23 @@ export default {
 
 .bubble-text {
   font-size: 27rpx;
-  line-height: 1.48;
+  line-height: 1.5;
+}
+
+.recall-meta {
+  margin: 10rpx 0 0 8rpx;
+  color: #7b6651;
+  font-size: 20rpx;
+  font-weight: 700;
 }
 
 .loading-bubble {
   display: flex;
+  align-items: center;
+  justify-content: center;
   gap: 10rpx;
   width: 116rpx;
   min-height: 62rpx;
-  align-items: center;
-  justify-content: center;
 }
 
 .typing-dot {
@@ -517,13 +527,13 @@ export default {
 
 .recommend-card {
   display: flex;
-  gap: 18rpx;
+  gap: 16rpx;
   margin-bottom: 16rpx;
   padding: 16rpx;
-  border-radius: 16rpx;
+  border-radius: 18rpx;
   background: #fffdf7;
   border: 2rpx solid rgba(43, 33, 24, 0.08);
-  box-shadow: 0 18rpx 32rpx rgba(93, 74, 59, 0.08);
+  box-shadow: 0 14rpx 26rpx rgba(93, 74, 59, 0.08);
 }
 
 .dish-cover {
@@ -533,9 +543,7 @@ export default {
   height: 148rpx;
   overflow: hidden;
   border-radius: 14rpx;
-  background:
-    radial-gradient(circle at 28% 24%, rgba(255, 253, 247, 0.86) 0 22rpx, transparent 23rpx),
-    linear-gradient(135deg, #ffd64e, #ff8b4a 58%, #e94b35);
+  background: linear-gradient(135deg, #ffd64e, #ff8b4a 58%, #e94b35);
 }
 
 .dish-cover image {
@@ -594,7 +602,7 @@ export default {
 
 .dish-reason {
   display: block;
-  height: 64rpx;
+  height: 66rpx;
   margin-top: 10rpx;
   color: #5d4a3b;
   font-size: 23rpx;
@@ -637,10 +645,10 @@ export default {
   align-items: center;
   gap: 14rpx;
   padding: 14rpx;
-  border-radius: 16rpx;
+  border-radius: 18rpx;
   background: rgba(255, 253, 247, 0.96);
   border: 2rpx solid rgba(43, 33, 24, 0.1);
-  box-shadow: 0 -10rpx 30rpx rgba(93, 74, 59, 0.08);
+  box-shadow: 0 -10rpx 26rpx rgba(93, 74, 59, 0.08);
 }
 
 .composer-input {

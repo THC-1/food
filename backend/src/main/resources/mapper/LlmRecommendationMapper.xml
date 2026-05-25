@@ -71,11 +71,20 @@
             min_price AS minPrice,
             max_price AS maxPrice,
             taste_preference AS tastePreference,
-            avoid_tags AS avoidTags
+            avoid_tags AS avoidTags,
+            long_term_memory AS longTermMemory,
+            short_term_memory AS shortTermMemory
         FROM user_preference
         WHERE user_id = #{userId}
         LIMIT 1
     </select>
+
+    <update id="updateUserProfileMemory">
+        UPDATE user_preference
+        SET long_term_memory = #{longTermMemory},
+            short_term_memory = #{shortTermMemory}
+        WHERE user_id = #{userId}
+    </update>
 
     <select id="selectUserTagSignals" resultType="com.eatnow.backend.llmrecommendation.vo.LlmSignalWeightVo">
         SELECT tag_id AS id, tag_name AS name, SUM(signal_weight) AS weight
@@ -265,6 +274,163 @@
             )
         </if>
         ORDER BY (d.favorite_count * 3 + d.review_count * 2 + d.view_count) DESC, d.average_score DESC, d.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectCandidateDishesByIds" resultType="com.eatnow.backend.llmrecommendation.vo.LlmCandidateDishVo">
+        <include refid="CandidateSelect"/>
+        <include refid="PublicDishJoins"/>
+        <include refid="PublicOnSaleDishWhere"/>
+        <choose>
+            <when test="dishIds != null and dishIds.size() > 0">
+                AND d.id IN
+                <foreach collection="dishIds" item="dishId" open="(" separator="," close=")">
+                    #{dishId}
+                </foreach>
+                ORDER BY FIELD(d.id,
+                <foreach collection="dishIds" item="dishId" separator=",">
+                    #{dishId}
+                </foreach>
+                )
+            </when>
+            <otherwise>
+                AND 1 = 0
+            </otherwise>
+        </choose>
+    </select>
+
+    <select id="selectCandidateDishIds" resultType="java.lang.Long">
+        SELECT d.id
+        <include refid="PublicDishJoins"/>
+        <include refid="PublicOnSaleDishWhere"/>
+        <if test="filter != null and filter.canteenId != null">
+            AND d.canteen_id = #{filter.canteenId}
+        </if>
+        <if test="filter != null and filter.stallId != null">
+            AND d.stall_id = #{filter.stallId}
+        </if>
+        <if test="filter != null and filter.merchantId != null">
+            AND d.merchant_id = #{filter.merchantId}
+        </if>
+        <if test="filter != null and filter.categoryId != null">
+            AND d.category_id = #{filter.categoryId}
+        </if>
+        <if test="filter != null and filter.minPrice != null">
+            AND d.price <![CDATA[>=]]> #{filter.minPrice}
+        </if>
+        <if test="filter != null and filter.maxPrice != null">
+            AND d.price <![CDATA[<=]]> #{filter.maxPrice}
+        </if>
+        <if test="filter != null and filter.tagIds != null and filter.tagIds.size() > 0">
+            AND EXISTS (
+                SELECT 1
+                FROM dish_tag dt
+                WHERE dt.dish_id = d.id
+                  AND dt.tag_id IN
+                  <foreach collection="filter.tagIds" item="tagId" open="(" separator="," close=")">
+                      #{tagId}
+                  </foreach>
+            )
+        </if>
+        <if test="filter != null and filter.dietaryExclusions != null and filter.dietaryExclusions.size() > 0">
+            <foreach collection="filter.dietaryExclusions" item="term">
+                AND d.name NOT LIKE CONCAT('%', #{term}, '%')
+                AND (d.description IS NULL OR d.description NOT LIKE CONCAT('%', #{term}, '%'))
+            </foreach>
+            AND NOT EXISTS (
+                SELECT 1
+                FROM dish_tag dt_ex
+                INNER JOIN tag t_ex ON t_ex.id = dt_ex.tag_id
+                WHERE dt_ex.dish_id = d.id
+                  AND t_ex.status = 'ACTIVE'
+                  AND (
+                  <foreach collection="filter.dietaryExclusions" item="term" separator=" OR ">
+                      t_ex.name LIKE CONCAT('%', #{term}, '%')
+                  </foreach>
+                  )
+            )
+        </if>
+        ORDER BY d.id ASC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectProtectedCandidateDishIds" resultType="java.lang.Long">
+        SELECT d.id
+        <include refid="PublicDishJoins"/>
+        <include refid="PublicOnSaleDishWhere"/>
+        <if test="filter != null and filter.canteenId != null">
+            AND d.canteen_id = #{filter.canteenId}
+        </if>
+        <if test="filter != null and filter.stallId != null">
+            AND d.stall_id = #{filter.stallId}
+        </if>
+        <if test="filter != null and filter.merchantId != null">
+            AND d.merchant_id = #{filter.merchantId}
+        </if>
+        <if test="filter != null and filter.categoryId != null">
+            AND d.category_id = #{filter.categoryId}
+        </if>
+        <if test="filter != null and filter.minPrice != null">
+            AND d.price <![CDATA[>=]]> #{filter.minPrice}
+        </if>
+        <if test="filter != null and filter.maxPrice != null">
+            AND d.price <![CDATA[<=]]> #{filter.maxPrice}
+        </if>
+        <if test="filter != null and filter.tagIds != null and filter.tagIds.size() > 0">
+            AND EXISTS (
+                SELECT 1
+                FROM dish_tag dt
+                WHERE dt.dish_id = d.id
+                  AND dt.tag_id IN
+                  <foreach collection="filter.tagIds" item="tagId" open="(" separator="," close=")">
+                      #{tagId}
+                  </foreach>
+            )
+        </if>
+        <if test="filter != null and filter.dietaryExclusions != null and filter.dietaryExclusions.size() > 0">
+            <foreach collection="filter.dietaryExclusions" item="term">
+                AND d.name NOT LIKE CONCAT('%', #{term}, '%')
+                AND (d.description IS NULL OR d.description NOT LIKE CONCAT('%', #{term}, '%'))
+            </foreach>
+            AND NOT EXISTS (
+                SELECT 1
+                FROM dish_tag dt_ex
+                INNER JOIN tag t_ex ON t_ex.id = dt_ex.tag_id
+                WHERE dt_ex.dish_id = d.id
+                  AND t_ex.status = 'ACTIVE'
+                  AND (
+                  <foreach collection="filter.dietaryExclusions" item="term" separator=" OR ">
+                      t_ex.name LIKE CONCAT('%', #{term}, '%')
+                  </foreach>
+                  )
+            )
+        </if>
+        <choose>
+            <when test="terms != null and terms.size() > 0">
+                AND (
+                <foreach collection="terms" item="term" separator=" OR ">
+                    d.name LIKE CONCAT('%', #{term}, '%')
+                    OR (d.description IS NOT NULL AND d.description LIKE CONCAT('%', #{term}, '%'))
+                    OR (cg.name IS NOT NULL AND cg.name LIKE CONCAT('%', #{term}, '%'))
+                    OR m.name LIKE CONCAT('%', #{term}, '%')
+                    OR s.name LIKE CONCAT('%', #{term}, '%')
+                    OR c.name LIKE CONCAT('%', #{term}, '%')
+                    OR EXISTS (
+                        SELECT 1
+                        FROM dish_tag dt_match
+                        INNER JOIN tag t_match ON t_match.id = dt_match.tag_id
+                        WHERE dt_match.dish_id = d.id
+                          AND t_match.status = 'ACTIVE'
+                          AND t_match.name LIKE CONCAT('%', #{term}, '%')
+                    )
+                </foreach>
+                )
+            </when>
+            <otherwise>
+                AND 1 = 0
+            </otherwise>
+        </choose>
+        ORDER BY d.average_score DESC, (d.favorite_count * 3 + d.review_count * 2 + d.view_count) DESC, d.id DESC
         LIMIT #{limit}
     </select>
 

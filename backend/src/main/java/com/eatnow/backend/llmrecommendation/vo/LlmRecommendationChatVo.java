@@ -16,6 +16,9 @@ public class LlmRecommendationChatVo {
     private List<LlmRecommendationItemVo> recommendations;
     private Boolean fallbackUsed;
     private String fallbackReason;
+    private Boolean vectorRecallUsed;
+    private Boolean vectorFallbackUsed;
+    private String vectorFallbackReason;
     private String conversationSummary;
     private String longTermMemory;
     private String shortTermMemory;

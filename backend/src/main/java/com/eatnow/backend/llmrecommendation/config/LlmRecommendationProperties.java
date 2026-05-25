@@ -10,8 +10,8 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = "eatnow.llm-recommendation")
 public class LlmRecommendationProperties {
 
-    private boolean enabled = false;
-    private boolean mongoEnabled = false;
+    private boolean enabled = true;
+    private boolean mongoEnabled = true;
     private String mongoUri = "mongodb://localhost:27017/eatnow_llm";
     private String mongoDatabase = "eatnow_llm";
     private String provider = "openai-compatible";

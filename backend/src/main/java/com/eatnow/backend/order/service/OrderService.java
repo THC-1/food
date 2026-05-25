@@ -32,6 +32,8 @@ public class OrderService {
     private static final String COUPON_STATUS_USED = "USED";
     private static final String ORDER_STATUS_WAITING_PAY = "WAITING_PAY";
     private static final String ORDER_STATUS_PREPARING = "PREPARING";
+    private static final String ORDER_STATUS_COMPLETED = "COMPLETED";
+    private static final String ORDER_STATUS_CANCELLED = "CANCELLED";
     private static final String PAY_STATUS_UNPAID = "UNPAID";
     private static final String PAY_STATUS_PAID = "PAID";
 
@@ -105,11 +107,15 @@ public class OrderService {
         if (PAY_STATUS_PAID.equals(order.getPayStatus())) {
             return getOwnedOrder(id, userId);
         }
+        if (!ORDER_STATUS_WAITING_PAY.equals(order.getOrderStatus())) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "only waiting-pay orders can be paid");
+        }
         orderMapper.update(
                 null,
                 new LambdaUpdateWrapper<MealOrder>()
                         .eq(MealOrder::getId, id)
                         .eq(MealOrder::getUserId, userId)
+                        .eq(MealOrder::getOrderStatus, ORDER_STATUS_WAITING_PAY)
                         .eq(MealOrder::getPayStatus, PAY_STATUS_UNPAID)
                         .set(MealOrder::getPayStatus, PAY_STATUS_PAID)
                         .set(MealOrder::getPayMethod, "MOCK")
@@ -117,6 +123,82 @@ public class OrderService {
                         .set(MealOrder::getTakeNo, buildTakeNo(id))
                         .set(MealOrder::getPaidAt, LocalDateTime.now())
         );
+        return getOwnedOrder(id, userId);
+    }
+
+    @Transactional
+    public OrderVo complete(Long id) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        MealOrder order = orderMapper.selectOne(
+                new LambdaQueryWrapper<MealOrder>()
+                        .eq(MealOrder::getId, id)
+                        .eq(MealOrder::getUserId, userId)
+                        .last("LIMIT 1")
+        );
+        if (order == null) {
+            throw new BusinessException(HttpStatus.NOT_FOUND, "order not found");
+        }
+        if (ORDER_STATUS_COMPLETED.equals(order.getOrderStatus())) {
+            return getOwnedOrder(id, userId);
+        }
+        if (!ORDER_STATUS_PREPARING.equals(order.getOrderStatus()) || !PAY_STATUS_PAID.equals(order.getPayStatus())) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "only preparing orders can be completed");
+        }
+
+        orderMapper.update(
+                null,
+                new LambdaUpdateWrapper<MealOrder>()
+                        .eq(MealOrder::getId, id)
+                        .eq(MealOrder::getUserId, userId)
+                        .eq(MealOrder::getOrderStatus, ORDER_STATUS_PREPARING)
+                        .eq(MealOrder::getPayStatus, PAY_STATUS_PAID)
+                        .set(MealOrder::getOrderStatus, ORDER_STATUS_COMPLETED)
+                        .set(MealOrder::getCompletedAt, LocalDateTime.now())
+        );
+        return getOwnedOrder(id, userId);
+    }
+
+    @Transactional
+    public OrderVo cancel(Long id) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        MealOrder order = orderMapper.selectOne(
+                new LambdaQueryWrapper<MealOrder>()
+                        .eq(MealOrder::getId, id)
+                        .eq(MealOrder::getUserId, userId)
+                        .last("LIMIT 1")
+        );
+        if (order == null) {
+            throw new BusinessException(HttpStatus.NOT_FOUND, "order not found");
+        }
+        if (ORDER_STATUS_CANCELLED.equals(order.getOrderStatus())) {
+            return getOwnedOrder(id, userId);
+        }
+        if (!ORDER_STATUS_WAITING_PAY.equals(order.getOrderStatus()) || !PAY_STATUS_UNPAID.equals(order.getPayStatus())) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "only unpaid orders can be cancelled");
+        }
+
+        orderMapper.update(
+                null,
+                new LambdaUpdateWrapper<MealOrder>()
+                        .eq(MealOrder::getId, id)
+                        .eq(MealOrder::getUserId, userId)
+                        .eq(MealOrder::getOrderStatus, ORDER_STATUS_WAITING_PAY)
+                        .eq(MealOrder::getPayStatus, PAY_STATUS_UNPAID)
+                        .set(MealOrder::getOrderStatus, ORDER_STATUS_CANCELLED)
+        );
+        if (order.getUserCouponId() != null) {
+            userCouponMapper.update(
+                    null,
+                    new LambdaUpdateWrapper<UserCoupon>()
+                            .eq(UserCoupon::getId, order.getUserCouponId())
+                            .eq(UserCoupon::getUserId, userId)
+                            .eq(UserCoupon::getStatus, COUPON_STATUS_USED)
+                            .eq(UserCoupon::getOrderId, order.getId())
+                            .set(UserCoupon::getStatus, COUPON_STATUS_UNUSED)
+                            .set(UserCoupon::getOrderId, null)
+                            .set(UserCoupon::getUsedAt, null)
+            );
+        }
         return getOwnedOrder(id, userId);
     }
 

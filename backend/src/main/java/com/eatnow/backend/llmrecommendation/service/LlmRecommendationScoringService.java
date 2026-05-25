@@ -31,11 +31,13 @@ public class LlmRecommendationScoringService {
             double hotScore = hotScore(candidate, maxViews, maxFavorites, maxComments);
             double priceScore = priceScore(candidate, profile, constraints);
             double freshnessScore = freshnessScore(candidate);
+            double vectorScore = vectorScore(candidate);
             double finalScore = preferenceScore * 0.35
-                    + qualityScore * 0.25
-                    + hotScore * 0.20
+                    + qualityScore * 0.20
+                    + hotScore * 0.15
                     + priceScore * 0.10
-                    + freshnessScore * 0.10;
+                    + freshnessScore * 0.10
+                    + vectorScore * 0.10;
             candidate.setSoftScore(round(finalScore));
         }
         return candidates;
@@ -133,6 +135,10 @@ public class LlmRecommendationScoringService {
             score += 0.25;
         }
         return clamp(score);
+    }
+
+    private double vectorScore(LlmCandidateDishVo candidate) {
+        return candidate.getVectorScore() == null ? 0.0 : clamp(candidate.getVectorScore());
     }
 
     private boolean messageMatches(LlmCandidateDishVo candidate, String message) {

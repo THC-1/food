@@ -19,8 +19,10 @@ public class ConversationIntentMerger {
             "\u63a8\u8350", "\u63a8\u8350\u4e00\u4e0b", "\u63a8\u8350\u4e00\u4e0b\u5427", "\u6765\u4e00\u4e2a", "\u9009\u4e00\u4e2a"
     );
     private static final Pattern HAS_TERM = Pattern.compile(".*(?:\u6709\u6ca1\u6709|\u6709)([^，。！？?\\s]+?)(?:\u5417|\u561b|\u4e48)?[？?]?$");
-    private static final Pattern WANT_TERM = Pattern.compile(".*(?:\u60f3\u5403|\u8981\u5403|\u6765\u70b9|\u6765\u4efd)([^，。！？?\\s]+).*");
+    private static final Pattern WANT_TERM = Pattern.compile(".*(?:想吃|要吃|来一个|来个|来点|来份|要一个|要份|要个)([^，。！？?\\s]+).*");
     private static final Pattern CLEAR_TERM = Pattern.compile(".*(?:\u4e0d\u8981|\u4e0d\u60f3\u5403)([^，。！？?\\s]+?)\u4e86.*");
+    private static final Pattern TASTE_RESET = Pattern.compile(".*(?:\u6362|\u6539).*(?:\u53e3\u5473|\u5473\u9053|\u98ce\u5473|\u6e05\u6de1|\u8fa3|\u91cd\u53e3\u5473).*");
+    private static final Pattern FULL_RESET = Pattern.compile(".*(?:\u7b97\u4e86|\u968f\u4fbf|\u4e0d\u8981\u4e86|\u91cd\u65b0\u6765).*");
 
     public EffectiveRecommendationIntent merge(
             String message,
@@ -35,6 +37,16 @@ public class ConversationIntentMerger {
         String clearedTerm = clearedTerm(normalizedMessage);
         removeClearedTerm(clearedTerm, terms);
         terms.addAll(extractFoodTerms(normalizedMessage));
+        boolean tasteReset = TASTE_RESET.matcher(normalizedMessage).matches();
+        boolean fullReset = FULL_RESET.matcher(normalizedMessage).matches();
+        if (fullReset) {
+            state.setSemanticQueryText(null);
+            state.setExplicitFoodTerms(new LinkedHashSet<>());
+            state.setTasteHints(new LinkedHashSet<>());
+            terms.clear();
+        } else if (tasteReset) {
+            state.setTasteHints(new LinkedHashSet<>());
+        }
 
         boolean hasState = hasConversationState(state);
         boolean continuation = isContinuation(normalizedMessage);
@@ -47,6 +59,9 @@ public class ConversationIntentMerger {
             if (pending != null) {
                 addIfText(terms, pending.getSourceQuery());
                 addIfText(terms, pending.getText());
+                LinkedHashSet<String> pendingTerms = new LinkedHashSet<>();
+                addIfText(pendingTerms, pending.getSourceQuery());
+                state.setSemanticQueryText(appendMissingTerms(pending.getText(), pendingTerms));
                 state.setPendingConfirmation(null);
                 confirmedPending = true;
             }
@@ -146,7 +161,7 @@ public class ConversationIntentMerger {
     private String appendMissingTerms(String text, Set<String> terms) {
         StringBuilder builder = new StringBuilder(text == null ? "" : text.trim());
         for (String term : terms) {
-            if (StringUtils.hasText(term) && !builder.toString().contains(term)) {
+            if (StringUtils.hasText(term) && !containsExactTerm(builder.toString(), term)) {
                 if (builder.length() > 0) {
                     builder.append(' ');
                 }
@@ -154,6 +169,18 @@ public class ConversationIntentMerger {
             }
         }
         return builder.toString().trim();
+    }
+
+    private boolean containsExactTerm(String text, String term) {
+        if (!StringUtils.hasText(text) || !StringUtils.hasText(term)) {
+            return false;
+        }
+        for (String part : text.split("\\s+")) {
+            if (term.equals(part)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void addIfText(Set<String> terms, String value) {

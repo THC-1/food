@@ -101,4 +101,147 @@ class ConversationIntentMergerTest {
         assertThat(result.intent().getSemanticQueryText()).doesNotContain("\u9e21\u6392");
         assertThat(result.intent().getTasteHints()).contains("\u6e05\u6de1");
     }
+
+    @Test
+    void tasteChangeClearsOldTasteHintsAndUsesNewOnes() {
+        ConversationIntentState state = new ConversationIntentState();
+        state.setSemanticQueryText("重口味 鸡肉");
+        state.setExplicitFoodTerms(new LinkedHashSet<>(List.of("鸡肉")));
+        state.setTasteHints(new LinkedHashSet<>(List.of("重口味")));
+
+        EffectiveRecommendationIntent result = merger.merge(
+                "换清淡点",
+                RecommendationIntent.builder()
+                        .semanticQueryText("换清淡点")
+                        .tasteHints(new LinkedHashSet<>(List.of("清淡")))
+                        .build(),
+                state,
+                false
+        );
+
+        assertThat(result.intent().getTasteHints()).containsExactly("清淡");
+        assertThat(result.explicitFoodTerms()).containsExactly("鸡肉");
+    }
+
+    @Test
+    void fullResetClearsEverything() {
+        ConversationIntentState state = new ConversationIntentState();
+        state.setSemanticQueryText("辣的 鸡肉 鸡排");
+        state.setExplicitFoodTerms(new LinkedHashSet<>(List.of("鸡肉", "鸡排")));
+        state.setTasteHints(new LinkedHashSet<>(List.of("辣")));
+
+        EffectiveRecommendationIntent result = merger.merge(
+                "算了随便推荐",
+                RecommendationIntent.builder().semanticQueryText("算了随便推荐").build(),
+                state,
+                true
+        );
+
+        assertThat(result.intent().getTasteHints()).isEmpty();
+        assertThat(result.explicitFoodTerms()).isEmpty();
+    }
+
+    @Test
+    void changingTasteWithoutSpecifyingNewOneGoesNeutral() {
+        ConversationIntentState state = new ConversationIntentState();
+        state.setSemanticQueryText("重口味");
+        state.setTasteHints(new LinkedHashSet<>(List.of("重口味")));
+
+        EffectiveRecommendationIntent result = merger.merge(
+                "换口味",
+                RecommendationIntent.builder().semanticQueryText("换口味").build(),
+                state,
+                false
+        );
+
+        assertThat(result.intent().getTasteHints()).isEmpty();
+    }
+
+
+    @Test
+    void wantTermExtractsFoodFromYaoYiGePattern() {
+        EffectiveRecommendationIntent result = merger.merge(
+                "我要一个炒饭",
+                RecommendationIntent.builder().semanticQueryText("我要一个炒饭").build(),
+                null,
+                false
+        );
+
+        assertThat(result.explicitFoodTerms()).contains("炒饭");
+        assertThat(result.updatedState().getSemanticQueryText()).contains("炒饭");
+    }
+
+    @Test
+    void wantTermExtractsFoodFromLaiYiGePattern() {
+        EffectiveRecommendationIntent result = merger.merge(
+                "来一个鸡排",
+                RecommendationIntent.builder().semanticQueryText("来一个鸡排").build(),
+                null,
+                false
+        );
+
+        assertThat(result.explicitFoodTerms()).contains("鸡排");
+    }
+
+    @Test
+    void wantTermExtractsFoodFromYaoGePattern() {
+        EffectiveRecommendationIntent result = merger.merge(
+                "要个炒饭",
+                RecommendationIntent.builder().semanticQueryText("要个炒饭").build(),
+                null,
+                false
+        );
+
+        assertThat(result.explicitFoodTerms()).contains("炒饭");
+    }
+
+    @Test
+    void wantTermExtractsFoodFromLaiGePattern() {
+        EffectiveRecommendationIntent result = merger.merge(
+                "来个鸡腿",
+                RecommendationIntent.builder().semanticQueryText("来个鸡腿").build(),
+                null,
+                false
+        );
+
+        assertThat(result.explicitFoodTerms()).contains("鸡腿");
+    }
+
+    @Test
+    void newFoodTermAccumulatesWithExistingStateTerms() {
+        ConversationIntentState state = new ConversationIntentState();
+        state.setSemanticQueryText("鸡肉 鸡排");
+        state.setExplicitFoodTerms(new LinkedHashSet<>(List.of("鸡肉", "鸡排")));
+
+        EffectiveRecommendationIntent result = merger.merge(
+                "要一个炒饭",
+                RecommendationIntent.builder().semanticQueryText("要一个炒饭").build(),
+                state,
+                false
+        );
+
+        assertThat(result.explicitFoodTerms()).contains("鸡肉", "鸡排", "炒饭");
+    }
+
+    @Test
+    void yaoLaDiBuExtractsFoodTerm() {
+        ConversationIntentState state = new ConversationIntentState();
+        state.setSemanticQueryText("我要一个炒饭");
+        state.setExplicitFoodTerms(new LinkedHashSet<>(List.of("炒饭")));
+
+        EffectiveRecommendationIntent result = merger.merge(
+                "要辣的",
+                RecommendationIntent.builder()
+                        .semanticQueryText("要辣的")
+                        .tasteHints(new LinkedHashSet<>(List.of("辣")))
+                        .build(),
+                state,
+                false
+        );
+
+        // Food term 炒饭 should persist from state even though new message is about taste
+        assertThat(result.explicitFoodTerms()).contains("炒饭");
+        assertThat(result.intent().getTasteHints()).contains("辣");
+    }
+
 }

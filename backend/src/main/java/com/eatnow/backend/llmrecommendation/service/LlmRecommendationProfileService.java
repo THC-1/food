@@ -55,15 +55,24 @@ public class LlmRecommendationProfileService {
     }
 
     public void saveProfile(LlmUserProfile profile) {
-        Optional<MongoRecommendationStore> store = getMongoStore();
-        if (store.isEmpty()) {
-            return;
-        }
+        profile.setUpdatedAt(LocalDateTime.now());
+
         try {
-            profile.setUpdatedAt(LocalDateTime.now());
-            store.get().saveUserProfile(profile);
+            recommendationMapper.updateUserProfileMemory(
+                    profile.getUserId(),
+                    profile.getLongTermMemory(),
+                    profile.getShortTermMemory());
         } catch (RuntimeException exception) {
-            log.warn("Mongo user profile save failed, recommendation continues locally", exception);
+            log.warn("MySQL user profile memory update failed", exception);
+        }
+
+        Optional<MongoRecommendationStore> store = getMongoStore();
+        if (store.isPresent()) {
+            try {
+                store.get().saveUserProfile(profile);
+            } catch (RuntimeException exception) {
+                log.warn("Mongo user profile save failed, recommendation continues locally", exception);
+            }
         }
     }
 
@@ -98,6 +107,8 @@ public class LlmRecommendationProfileService {
                 .favoriteDishNames(favoriteDishNames)
                 .eatenDishNames(eatenDishNames)
                 .highRatedDishNames(highRatedDishNames)
+                .longTermMemory(preference == null ? null : preference.getLongTermMemory())
+                .shortTermMemory(preference == null ? null : preference.getShortTermMemory())
                 .summary(buildSummary(tasteTags, avoidTags, tagWeights, preference,
                         favoriteDishNames, eatenDishNames, highRatedDishNames))
                 .updatedAt(LocalDateTime.now())

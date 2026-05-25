@@ -9,6 +9,7 @@ import {
   LogOut,
   Menu,
   MessageSquareText,
+  ScanSearch,
   Store,
   Utensils,
   Users,
@@ -25,13 +26,14 @@ const navItems = [
   { name: 'dashboard', label: '运营总览', icon: BarChart3 },
   { name: 'users', label: '用户管理', icon: Users },
   { name: 'applications', label: '入驻审核', icon: ClipboardCheck },
-  { name: 'canteens', label: '食堂与独立店铺', icon: Building2 },
+  { name: 'canteens', label: '食堂与独立店铺管理', icon: Building2 },
   { name: 'stalls', label: '窗口管理', icon: Store },
   { name: 'dishes', label: '菜品管理', icon: Utensils },
   { name: 'reviews', label: '评价管理', icon: MessageSquareText },
+  { name: 'vector', label: '向量索引', icon: ScanSearch },
 ]
 
-const title = computed(() => route.meta.title || 'EatNow 管理端')
+const title = computed(() => route.meta.title || 'EatNow 管理台')
 
 async function logout() {
   await auth.logout()

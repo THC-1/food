@@ -215,6 +215,45 @@
         ORDER BY di.is_cover DESC, di.sort_order ASC, di.id ASC
     </select>
 
+    <select id="selectDishVectorSourceRows" resultType="com.eatnow.backend.vector.DishVectorSourceRow">
+        SELECT
+            d.id AS dishId,
+            d.category_id AS categoryId,
+            d.name AS dishName,
+            cg.name AS categoryName,
+            d.description,
+            t.name AS tagName
+        FROM dish d
+        INNER JOIN merchant m ON m.id = d.merchant_id
+        INNER JOIN stall s ON s.id = d.stall_id
+        INNER JOIN canteen c ON c.id = d.canteen_id
+        LEFT JOIN category cg ON cg.id = d.category_id
+        LEFT JOIN dish_tag dt ON dt.dish_id = d.id
+        LEFT JOIN tag t ON t.id = dt.tag_id AND t.status = 'ACTIVE'
+        WHERE m.apply_status = 'APPROVED'
+          AND m.status = 'OPEN'
+          AND s.status = 'OPEN'
+          AND c.status = 'OPEN'
+          AND d.status = 'ON_SALE'
+        ORDER BY d.id ASC, t.sort_order ASC, t.id ASC
+    </select>
+
+    <select id="selectNonIndexableDishIds" resultType="java.lang.Long">
+        SELECT d.id
+        FROM dish d
+        INNER JOIN merchant m ON m.id = d.merchant_id
+        INNER JOIN stall s ON s.id = d.stall_id
+        INNER JOIN canteen c ON c.id = d.canteen_id
+        WHERE NOT (
+            m.apply_status = 'APPROVED'
+            AND m.status = 'OPEN'
+            AND s.status = 'OPEN'
+            AND c.status = 'OPEN'
+            AND d.status = 'ON_SALE'
+        )
+        ORDER BY d.id ASC
+    </select>
+
     <select id="selectCurrentRecommendReason" resultType="java.lang.String">
         SELECT mr.recommend_reason
         FROM merchant_recommendation mr
