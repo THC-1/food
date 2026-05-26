@@ -17,6 +17,7 @@ public class MerchantSettlementLedger {
 
     private Long merchantId;
     private Long orderId;
+    private String transactionNo;
     private String settlementType;
     private BigDecimal amount;
     private BigDecimal balanceAfter;
