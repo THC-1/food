@@ -16,7 +16,7 @@ public class WechatNotifyRequest {
     private Long merchantId;
 
     @NotNull
-    @DecimalMin("0.01")
+    @DecimalMin(value = "0.01", message = "amount must be greater than 0")
     private BigDecimal amount;
 
     @NotBlank
