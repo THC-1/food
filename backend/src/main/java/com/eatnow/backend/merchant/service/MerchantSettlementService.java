@@ -115,16 +115,20 @@ public class MerchantSettlementService {
 
         ensureAccount(merchantId);
 
+        String amountStr = amount.toPlainString();
+        accountMapper.update(
+                null,
+                new LambdaUpdateWrapper<MerchantSettlementAccount>()
+                        .eq(MerchantSettlementAccount::getMerchantId, merchantId)
+                        .setSql("available_balance = available_balance + " + amountStr)
+                        .setSql("total_settled_amount = total_settled_amount + " + amountStr)
+        );
+
         MerchantSettlementAccount account = accountMapper.selectOne(
                 new LambdaQueryWrapper<MerchantSettlementAccount>()
-                        .eq(MerchantSettlementAccount::getMerchantId, merchantId));
-
-        BigDecimal newBalance = account.getAvailableBalance().add(amount);
-
-        account.setAvailableBalance(newBalance);
-        account.setTotalSettledAmount(account.getTotalSettledAmount().add(amount));
-        account.setUpdatedAt(LocalDateTime.now());
-        accountMapper.updateById(account);
+                        .eq(MerchantSettlementAccount::getMerchantId, merchantId)
+                        .last("LIMIT 1")
+        );
 
         MerchantSettlementLedger ledger = new MerchantSettlementLedger();
         ledger.setMerchantId(merchantId);
@@ -132,7 +136,7 @@ public class MerchantSettlementService {
         ledger.setTransactionNo(transactionNo);
         ledger.setSettlementType("WECHAT_NOTIFY");
         ledger.setAmount(amount);
-        ledger.setBalanceAfter(newBalance);
+        ledger.setBalanceAfter(account.getAvailableBalance());
         ledger.setSettledAt(transactedAt);
         ledger.setCreatedAt(LocalDateTime.now());
         ledgerMapper.insert(ledger);
