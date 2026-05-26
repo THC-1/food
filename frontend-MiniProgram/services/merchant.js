@@ -131,6 +131,14 @@ export function createImprovementRecord(payload) {
   return request({ url: '/api/v1/merchant/improvement-records', method: 'POST', auth: true, data: payload })
 }
 
+export function fetchSettlementAccount() {
+  return request({ url: '/api/v1/merchant/settlement/account', auth: true })
+}
+
+export function fetchSettlementLedger(page = 1, size = 20) {
+  return request({ url: '/api/v1/merchant/settlement/ledger', auth: true, params: { page, size } })
+}
+
 export function uploadMerchantImage(filePath, type = 'dish') {
   return uploadImage(filePath, type)
 }

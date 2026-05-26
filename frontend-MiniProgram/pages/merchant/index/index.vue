@@ -22,6 +22,10 @@
         <text class="metric-value">{{ item.value }}</text>
         <text class="metric-label">{{ item.label }}</text>
       </view>
+      <view class="metric-card settlement-card" @tap="goSettlement">
+        <text class="metric-value">¥{{ formattedBalance }}</text>
+        <text class="metric-label">可提现余额</text>
+      </view>
     </view>
 
     <view class="quick-panel">
@@ -99,6 +103,7 @@ import {
   fetchMerchantOverview,
   fetchMerchantPopularDishes,
   fetchMerchantProfile,
+  fetchSettlementAccount,
   merchantLogin
 } from '../../../services/merchant.js'
 
@@ -109,7 +114,8 @@ export default {
       profile: {},
       overview: {},
       popularDishes: [],
-      feedbackDishes: []
+      feedbackDishes: [],
+      settlementAccount: { availableBalance: 0, totalSettledAmount: 0 }
     }
   },
   computed: {
@@ -122,6 +128,9 @@ export default {
       }
       const typeText = this.profile.canteenType === 'PERIPHERY_SHOP' ? '校外独立店' : '校内独立店'
       return `${typeText} · ${this.profile.canteenName || this.profile.name || '店铺'}`
+    },
+    formattedBalance() {
+      return Number(this.settlementAccount.availableBalance || 0).toFixed(2)
     },
     metrics() {
       return [
@@ -140,16 +149,18 @@ export default {
   },
   methods: {
     async load() {
-      const [profile, overview, popularDishes, feedbackDishes] = await Promise.all([
+      const [profile, overview, popularDishes, feedbackDishes, settlementAccount] = await Promise.all([
         fetchMerchantProfile(),
         fetchMerchantOverview(),
         fetchMerchantPopularDishes(4),
-        fetchMerchantFeedbackDishes(3)
+        fetchMerchantFeedbackDishes(3),
+        fetchSettlementAccount().catch(() => null)
       ])
       this.profile = profile || {}
       this.overview = overview || {}
       this.popularDishes = popularDishes || []
       this.feedbackDishes = feedbackDishes || []
+      this.settlementAccount = settlementAccount || { availableBalance: 0, totalSettledAmount: 0 }
     },
     async login() {
       const data = await merchantLogin()
@@ -183,6 +194,9 @@ export default {
     },
     goAiRecommend() {
       uni.navigateTo({ url: '/pages/merchant/analysis/index' })
+    },
+    goSettlement() {
+      uni.navigateTo({ url: '/pages/merchant/settlement/index' })
     }
   }
 }
