@@ -290,6 +290,7 @@ public class OrderService {
     ) {
         OrderPricePreviewVo vo = new OrderPricePreviewVo();
         vo.setDishId(dish.getDishId());
+        vo.setMerchantId(dish.getMerchantId());
         vo.setDishName(dish.getDishName());
         vo.setMerchantName(dish.getMerchantName());
         vo.setCanteenName(dish.getCanteenName());

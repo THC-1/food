@@ -1,4 +1,4 @@
-const BASE_URL = 'https://disjoin-pacifist-astronomy.ngrok-free.dev:8080'
+const BASE_URL = 'http://localhost:8080'
 const OLD_PLACEHOLDER_TOKENS = [`mo${'ck'}-token`, `mo${'ck'}-merchant-token`]
 let refreshingPromise = null
 

@@ -14,9 +14,10 @@
         </view>
       </view>
 
-      <view class="coupon-row" @tap="selectFirstCoupon">
+      <view class="coupon-row" @tap="openCouponSheet">
         <text>优惠券</text>
-        <text>{{ selectedCoupon ? couponLabel(selectedCoupon) : couponHint() }}</text>
+        <text class="coupon-value">{{ selectedCoupon ? couponLabel(selectedCoupon) : couponHint() }}</text>
+        <text class="arrow">›</text>
       </view>
 
       <textarea v-model="remark" class="remark" placeholder="备注：少辣、不要葱、打包等" maxlength="120" />
@@ -47,6 +48,65 @@
       <text class="success-sub">取餐码：{{ paidOrder.takeNo }}</text>
       <text class="success-sub">{{ paidOrder.merchantName }} 正在备餐中</text>
     </view>
+
+    <view v-if="showCouponSheet" class="sheet-overlay" @tap="closeCouponSheet">
+      <view class="sheet-panel" @tap.stop>
+        <view class="sheet-header">
+          <text class="sheet-title">选择优惠券</text>
+          <text class="sheet-close" @tap="closeCouponSheet">✕</text>
+        </view>
+        <scroll-view class="sheet-body" scroll-y>
+          <view
+            class="coupon-item"
+            :class="{ selected: !selectedCoupon }"
+            @tap="selectCouponItem(null)"
+          >
+            <view class="coupon-item-left">
+              <text class="coupon-item-name">不使用优惠券</text>
+            </view>
+            <view v-if="!selectedCoupon" class="check-mark">✓</view>
+          </view>
+          <view
+            v-for="item in availableSheetCoupons"
+            :key="item.id"
+            class="coupon-item"
+            :class="{ selected: selectedCoupon && selectedCoupon.id === item.id }"
+            @tap="selectCouponItem(item)"
+          >
+            <view class="coupon-item-left">
+              <text class="coupon-item-name">{{ item.couponName }}</text>
+              <text class="coupon-item-desc">{{ couponDesc(item) }}</text>
+            </view>
+            <view v-if="selectedCoupon && selectedCoupon.id === item.id" class="check-mark">✓</view>
+          </view>
+          <view
+            v-if="unavailableSheetCoupons.length"
+            class="unavailable-toggle"
+            @tap="toggleUnavailableCoupons"
+          >
+            <view class="toggle-left">
+              <text class="toggle-title">不可用优惠券</text>
+              <text class="toggle-count">{{ unavailableSheetCoupons.length }} 张</text>
+            </view>
+            <text class="toggle-arrow">{{ showUnavailableCoupons ? '⌃' : '⌄' }}</text>
+          </view>
+          <block v-if="showUnavailableCoupons">
+            <view
+              v-for="item in unavailableSheetCoupons"
+              :key="`unavailable-${item.id}`"
+              class="coupon-item disabled"
+              @tap="selectCouponItem(item)"
+            >
+              <view class="coupon-item-left">
+                <text class="coupon-item-name">{{ item.couponName }}</text>
+                <text class="coupon-item-desc">{{ couponDesc(item) }}</text>
+                <text class="coupon-item-reason">{{ item._unavailableReason }}</text>
+              </view>
+            </view>
+          </block>
+        </scroll-view>
+      </view>
+    </view>
   </view>
 </template>
 
@@ -63,11 +123,22 @@ export default {
       remark: '',
       coupons: [],
       selectedCoupon: null,
+      showCouponSheet: false,
+      showUnavailableCoupons: false,
+      sheetCoupons: [],
       preview: {},
       submitting: false,
       cancelling: false,
       createdOrder: null,
       paidOrder: null
+    }
+  },
+  computed: {
+    availableSheetCoupons() {
+      return this.sheetCoupons.filter((item) => item._available)
+    },
+    unavailableSheetCoupons() {
+      return this.sheetCoupons.filter((item) => !item._available)
     }
   },
   async onLoad(query) {
@@ -94,6 +165,8 @@ export default {
       } catch (error) {
         this.coupons = []
         this.selectedCoupon = null
+      } finally {
+        this.buildSheetCoupons()
       }
     },
     async loadPreview(retryWithoutCoupon = true) {
@@ -124,19 +197,47 @@ export default {
         }
         uni.showToast({ title: error.message || '订单预览失败', icon: 'none' })
       }
+      this.buildSheetCoupons()
     },
     changeQuantity(delta) {
       this.quantity = Math.max(1, this.quantity + delta)
       this.loadPreview()
     },
-    selectFirstCoupon() {
-      const availableCoupons = this.coupons.filter((item) => this.couponMatchesDish(item) && this.couponMeetsAmount(item, this.preview.originalAmount))
-      if (!availableCoupons.length) {
-        uni.showToast({ title: '暂无满足条件的优惠券', icon: 'none' })
-        return
-      }
-      const currentIndex = this.selectedCoupon ? availableCoupons.findIndex((item) => item.id === this.selectedCoupon.id) : -1
-      this.selectedCoupon = availableCoupons[(currentIndex + 1) % availableCoupons.length]
+    buildSheetCoupons() {
+      const hasPreviewAmount = this.preview.originalAmount !== undefined && this.preview.originalAmount !== null
+      const originalAmount = Number(this.preview.originalAmount || 0)
+      const sourceCoupons = this.selectedCoupon && !this.coupons.some((item) => String(item.id) === String(this.selectedCoupon.id))
+        ? [this.selectedCoupon, ...this.coupons]
+        : this.coupons
+      this.sheetCoupons = sourceCoupons.map((item) => {
+        const matchesDish = this.couponMatchesDish(item)
+        const meetsAmount = !hasPreviewAmount || this.couponMeetsAmount(item, originalAmount)
+        return {
+          ...item,
+          _available: matchesDish && meetsAmount,
+          _unavailableReason: !matchesDish ? '不适用于当前商品' : hasPreviewAmount && !meetsAmount ? '未满使用门槛' : ''
+        }
+      }).sort((left, right) => this.couponSortRank(left) - this.couponSortRank(right))
+    },
+    couponSortRank(coupon) {
+      if (this.selectedCoupon && String(coupon.id) === String(this.selectedCoupon.id)) return 0
+      if (coupon._available) return 1
+      return 2
+    },
+    openCouponSheet() {
+      this.showUnavailableCoupons = false
+      this.showCouponSheet = true
+    },
+    closeCouponSheet() {
+      this.showCouponSheet = false
+    },
+    toggleUnavailableCoupons() {
+      this.showUnavailableCoupons = !this.showUnavailableCoupons
+    },
+    selectCouponItem(coupon) {
+      if (coupon && !coupon._available) return
+      this.selectedCoupon = coupon
+      this.showCouponSheet = false
       this.loadPreview()
     },
     async submitOrder() {
@@ -200,7 +301,8 @@ export default {
       return Number(value || 0).toFixed(2)
     },
     couponHint() {
-      const availableCount = this.coupons.filter((item) => this.couponMatchesDish(item) && this.couponMeetsAmount(item, this.preview.originalAmount)).length
+      const hasPreviewAmount = this.preview.originalAmount !== undefined && this.preview.originalAmount !== null
+      const availableCount = this.coupons.filter((item) => this.couponMatchesDish(item) && (!hasPreviewAmount || this.couponMeetsAmount(item, this.preview.originalAmount))).length
       return availableCount ? `可用 ${availableCount} 张` : '暂无可用券'
     },
     couponMatchesDish(coupon) {
@@ -208,6 +310,12 @@ export default {
       if (!coupon.scopeType || coupon.scopeType === 'ALL') return true
       if (coupon.scopeType === 'DISH') {
         return String(coupon.scopeDishId) === String(this.dishId)
+      }
+      if (coupon.scopeType === 'MERCHANT') {
+        if (this.preview.merchantId === undefined || this.preview.merchantId === null) {
+          return true
+        }
+        return this.preview.merchantId && String(coupon.scopeMerchantId) === String(this.preview.merchantId)
       }
       return false
     },
@@ -221,7 +329,21 @@ export default {
       if (coupon.discountType === 'AMOUNT' && threshold > 0 && discount > 0) {
         return `${coupon.couponName} 满${threshold.toFixed(0)}减${discount.toFixed(0)}`
       }
+      if (coupon.discountType === 'RATE' && coupon.discountRate) {
+        return `${coupon.couponName} ${Number(coupon.discountRate).toFixed(0)}折`
+      }
       return coupon.couponName
+    },
+    couponDesc(coupon) {
+      const threshold = Number(coupon.thresholdAmount || 0)
+      if (coupon.discountType === 'AMOUNT') {
+        const discount = Number(coupon.discountAmount || 0)
+        return threshold > 0 ? `满${threshold.toFixed(0)}减${discount.toFixed(0)}` : `减${discount.toFixed(0)}`
+      }
+      if (coupon.discountType === 'RATE' && coupon.discountRate) {
+        return threshold > 0 ? `满${threshold.toFixed(0)}享${Number(coupon.discountRate).toFixed(0)}折` : `${Number(coupon.discountRate).toFixed(0)}折`
+      }
+      return ''
     }
   }
 }
@@ -352,5 +474,160 @@ export default {
   margin-top: 12rpx;
   color: #5d4a3b;
   font-size: 26rpx;
+}
+
+.coupon-value {
+  flex: 1;
+  text-align: right;
+  margin-right: 8rpx;
+}
+
+.arrow {
+  color: #8a7a68;
+  font-size: 32rpx;
+}
+
+.sheet-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 999;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.sheet-panel {
+  width: 100%;
+  height: 72vh;
+  max-height: 72vh;
+  background: #fffdf7;
+  border-radius: 32rpx 32rpx 0 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: slideUp 0.25s ease;
+}
+
+@keyframes slideUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+.sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 30rpx 30rpx 16rpx;
+  border-bottom: 2rpx solid rgba(43, 33, 24, 0.06);
+  flex-shrink: 0;
+}
+
+.sheet-title {
+  font-size: 32rpx;
+  font-weight: 900;
+  color: #241811;
+}
+
+.sheet-close {
+  font-size: 36rpx;
+  color: #8a7a68;
+  padding: 8rpx;
+}
+
+.sheet-body {
+  height: calc(72vh - 96rpx);
+  box-sizing: border-box;
+  padding: 12rpx 24rpx calc(40rpx + env(safe-area-inset-bottom));
+}
+
+.coupon-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24rpx 20rpx;
+  margin-top: 12rpx;
+  border-radius: 20rpx;
+  background: #fff7ea;
+  border: 2rpx solid transparent;
+}
+
+.coupon-item.selected {
+  border-color: #7fbd41;
+  background: #f4fbe9;
+}
+
+.coupon-item.disabled {
+  opacity: 0.45;
+}
+
+.unavailable-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22rpx 20rpx;
+  margin-top: 12rpx;
+  border-radius: 20rpx;
+  background: #fff7ea;
+  color: #5d4a3b;
+}
+
+.toggle-left {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.toggle-title {
+  font-size: 27rpx;
+  font-weight: 800;
+}
+
+.toggle-count {
+  font-size: 24rpx;
+  color: #8a7a68;
+}
+
+.toggle-arrow {
+  color: #8a7a68;
+  font-size: 30rpx;
+}
+
+.coupon-item-left {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+  flex: 1;
+}
+
+.coupon-item-name {
+  font-size: 28rpx;
+  font-weight: 800;
+  color: #241811;
+}
+
+.coupon-item-desc {
+  font-size: 24rpx;
+  color: #e94b35;
+  font-weight: 700;
+}
+
+.coupon-item-reason {
+  font-size: 22rpx;
+  color: #8a7a68;
+}
+
+.check-mark {
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 50%;
+  background: #7fbd41;
+  color: #fff;
+  font-size: 26rpx;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 </style>

@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 public class OrderPricePreviewVo {
 
     private Long dishId;
+    private Long merchantId;
     private String dishName;
     private String merchantName;
     private String canteenName;

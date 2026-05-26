@@ -39,6 +39,8 @@
         <text v-for="tag in dish.tags" :key="tag.id || tag" class="tag">{{ tag.name || tag }}</text>
       </view>
 
+      <button class="order-btn" @tap="goOrder">立即下单</button>
+
       <view class="action-row">
         <button class="ghost-btn" @tap="favorite">{{ favoriteState.isFavorite ? '取消收藏' : '收藏' }}</button>
         <button class="ghost-btn" @tap="wantEat">想吃</button>
@@ -190,6 +192,10 @@ export default {
       if (!this.requireLogin()) return
       await createEatList(this.dish.id)
       uni.showToast({ title: '已加入想吃', icon: 'success' })
+    },
+    goOrder() {
+      if (!this.requireLogin()) return
+      uni.navigateTo({ url: `/pages/order-confirm/index?dishId=${this.id}` })
     },
     openReview() {
       this.formMode = 'review'
@@ -395,10 +401,24 @@ export default {
   font-weight: 800;
 }
 
+.order-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 86rpx;
+  margin-top: 30rpx;
+  border-radius: 24rpx;
+  background: linear-gradient(135deg, #ff5a1f, #ff8b21);
+  color: #fffdf7;
+  font-size: 32rpx;
+  font-weight: 900;
+  box-shadow: 0 16rpx 28rpx rgba(233, 75, 53, 0.24);
+}
+
 .action-row {
   display: flex;
   gap: 14rpx;
-  margin-top: 30rpx;
+  margin-top: 18rpx;
 }
 
 .action-row button {
