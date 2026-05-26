@@ -53,6 +53,16 @@ class QdrantCollectionInitializerTest {
                 .hasMessageContaining("vector size");
     }
 
+    @Test
+    void unavailableQdrantDoesNotFailStartupWhenSqlFallbackIsEnabled() {
+        VectorProperties properties = enabledVectorProperties();
+        properties.setFallbackToSqlOnFailure(true);
+        QdrantCollectionClient client = new FailingQdrantCollectionClient();
+
+        assertThatCode(() -> new QdrantCollectionInitializer(properties, client).run())
+                .doesNotThrowAnyException();
+    }
+
     private VectorProperties enabledVectorProperties() {
         VectorProperties properties = new VectorProperties();
         properties.setEnabled(true);
@@ -112,6 +122,24 @@ class QdrantCollectionInitializerTest {
             if (!distance.equals(createdDistance)) {
                 throw new AssertionError("Expected distance " + distance);
             }
+        }
+    }
+
+    private static class FailingQdrantCollectionClient implements QdrantCollectionClient {
+
+        @Override
+        public boolean collectionExists(String collectionName) {
+            throw new IllegalStateException("qdrant unavailable");
+        }
+
+        @Override
+        public CollectionVectorConfig getCollectionVectorConfig(String collectionName) {
+            throw new IllegalStateException("qdrant unavailable");
+        }
+
+        @Override
+        public void createCollection(String collectionName, int vectorSize, String distance) {
+            throw new IllegalStateException("qdrant unavailable");
         }
     }
 }
