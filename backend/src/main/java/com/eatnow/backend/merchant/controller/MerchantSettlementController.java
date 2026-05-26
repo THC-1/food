@@ -1,5 +1,6 @@
 package com.eatnow.backend.merchant.controller;
 
+import com.eatnow.backend.common.exception.BusinessException;
 import com.eatnow.backend.common.result.ApiResponse;
 import com.eatnow.backend.merchant.dto.WechatNotifyRequest;
 import com.eatnow.backend.merchant.service.MerchantSettlementService;
@@ -10,6 +11,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -50,7 +52,7 @@ public class MerchantSettlementController {
             @RequestHeader("X-API-Key") String apiKey,
             @Valid @RequestBody WechatNotifyRequest request) {
         if (!weixinpayApiKey.equals(apiKey)) {
-            return ApiResponse.error(401, "Invalid API key");
+            throw new BusinessException(HttpStatus.UNAUTHORIZED, "Invalid API key");
         }
         merchantSettlementService.processWechatNotification(
                 request.getMerchantId(),
