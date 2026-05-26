@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.eatnow.backend.order.mapper.OrderMapper">
+
+    <select id="selectDishOrderSnapshot" resultType="com.eatnow.backend.order.vo.DishOrderSnapshotVo">
+        SELECT
+            d.id AS dishId,
+            d.merchant_id AS merchantId,
+            d.name AS dishName,
+            m.name AS merchantName,
+            c.name AS canteenName,
+            d.price,
+            d.cover_image_url AS coverImageUrl
+        FROM dish d
+        INNER JOIN merchant m ON m.id = d.merchant_id
+        INNER JOIN stall s ON s.id = d.stall_id
+        INNER JOIN canteen c ON c.id = d.canteen_id
+        WHERE d.id = #{dishId}
+          AND d.status = 'ON_SALE'
+          AND m.apply_status = 'APPROVED'
+          AND m.status = 'OPEN'
+          AND s.status = 'OPEN'
+          AND c.status = 'OPEN'
+        LIMIT 1
+    </select>
+
+    <select id="countByUserId" resultType="long">
+        SELECT COUNT(1)
+        FROM meal_order
+        WHERE user_id = #{userId}
+    </select>
+
+    <select id="selectByUserId" resultType="com.eatnow.backend.order.vo.OrderVo">
+        SELECT
+            mo.id,
+            mo.order_no AS orderNo,
+            mo.dish_id AS dishId,
+            mo.dish_name AS dishName,
+            mo.merchant_name AS merchantName,
+            mo.canteen_name AS canteenName,
+            d.cover_image_url AS coverImageUrl,
+            mo.unit_price AS unitPrice,
+            mo.quantity,
+            mo.original_amount AS originalAmount,
+            mo.discount_amount AS discountAmount,
+            mo.pay_amount AS payAmount,
+            mo.remark,
+            mo.order_status AS orderStatus,
+            mo.pay_status AS payStatus,
+            mo.pay_method AS payMethod,
+            mo.take_no AS takeNo,
+            mo.paid_at AS paidAt,
+            mo.completed_at AS completedAt,
+            mo.created_at AS createdAt,
+            mo.updated_at AS updatedAt
+        FROM meal_order mo
+        LEFT JOIN dish d ON d.id = mo.dish_id
+        WHERE mo.user_id = #{userId}
+        ORDER BY mo.created_at DESC, mo.id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="selectOwnedDetail" resultType="com.eatnow.backend.order.vo.OrderVo">
+        SELECT
+            mo.id,
+            mo.order_no AS orderNo,
+            mo.dish_id AS dishId,
+            mo.dish_name AS dishName,
+            mo.merchant_name AS merchantName,
+            mo.canteen_name AS canteenName,
+            d.cover_image_url AS coverImageUrl,
+            mo.unit_price AS unitPrice,
+            mo.quantity,
+            mo.original_amount AS originalAmount,
+            mo.discount_amount AS discountAmount,
+            mo.pay_amount AS payAmount,
+            mo.remark,
+            mo.order_status AS orderStatus,
+            mo.pay_status AS payStatus,
+            mo.pay_method AS payMethod,
+            mo.take_no AS takeNo,
+            mo.paid_at AS paidAt,
+            mo.completed_at AS completedAt,
+            mo.created_at AS createdAt,
+            mo.updated_at AS updatedAt
+        FROM meal_order mo
+        LEFT JOIN dish d ON d.id = mo.dish_id
+        WHERE mo.id = #{id}
+          AND mo.user_id = #{userId}
+        LIMIT 1
+    </select>
+</mapper>

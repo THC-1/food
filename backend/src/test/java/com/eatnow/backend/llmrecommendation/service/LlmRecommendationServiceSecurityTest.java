@@ -3,8 +3,12 @@ package com.eatnow.backend.llmrecommendation.service;
 import com.eatnow.backend.auth.security.AuthenticatedUser;
 import com.eatnow.backend.common.enums.RoleCode;
 import com.eatnow.backend.common.exception.BusinessException;
+import com.eatnow.backend.config.VectorProperties;
 import com.eatnow.backend.llmrecommendation.config.LlmRecommendationProperties;
 import com.eatnow.backend.llmrecommendation.dto.LlmRecommendationChatRequest;
+import com.eatnow.backend.llmrecommendation.intent.ConversationIntentMerger;
+import com.eatnow.backend.llmrecommendation.intent.RecommendationIntentParser;
+import com.eatnow.backend.llmrecommendation.intent.UserPreferenceMerger;
 import com.eatnow.backend.llmrecommendation.mapper.LlmRecommendationMapper;
 import com.eatnow.backend.llmrecommendation.mongo.MongoRecommendationStore;
 import com.eatnow.backend.llmrecommendation.rerank.RecommendationReranker;
@@ -34,11 +38,17 @@ class LlmRecommendationServiceSecurityTest {
         properties.setEnabled(false);
         LlmRecommendationService service = new LlmRecommendationService(
                 properties,
+                new VectorProperties(),
                 mock(LlmRecommendationMapper.class),
                 mock(LlmRecommendationProfileService.class),
                 mock(LlmRecommendationScoringService.class),
                 mock(LlmRecommendationDiversitySampler.class),
                 mock(RecommendationReranker.class),
+                mock(RecommendationIntentParser.class),
+                mock(UserPreferenceMerger.class),
+                mock(ConversationIntentMerger.class),
+                mock(DishCandidateFilterService.class),
+                mock(VectorDishRecallService.class),
                 mockMongoProvider()
         );
         LlmRecommendationChatRequest request = new LlmRecommendationChatRequest();

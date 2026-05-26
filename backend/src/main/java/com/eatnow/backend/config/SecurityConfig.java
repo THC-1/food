@@ -46,6 +46,7 @@ public class SecurityConfig {
                                 "/api/v1/auth/admin-login",
                                 "/api/v1/auth/refresh"
                         ).permitAll()
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/v1/posts",
@@ -63,6 +64,7 @@ public class SecurityConfig {
                                 "/api/v1/rankings/*",
                                 "/api/v1/categories",
                                 "/api/v1/tags",
+                                "/api/v1/dev/vector/dishes/search",
                                 "/uploads/**"
                         ).permitAll()
                         .requestMatchers(HttpMethod.HEAD, "/uploads/**").permitAll()

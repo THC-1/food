@@ -5,6 +5,7 @@ import com.eatnow.backend.llmrecommendation.vo.LlmCandidateDishVo;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public interface RecommendationReranker {
 
@@ -16,8 +17,23 @@ public interface RecommendationReranker {
             List<String> conversationHistory,
             List<LlmCandidateDishVo> candidates,
             int limit,
-            boolean recommendationRequested
+            boolean recommendationRequested,
+            Set<Long> explicitMatchDishIds
     ) {
+        public RerankRequest(
+                String message,
+                LlmUserProfile profile,
+                List<String> conversationHistory,
+                List<LlmCandidateDishVo> candidates,
+                int limit,
+                boolean recommendationRequested
+        ) {
+            this(message, profile, conversationHistory, candidates, limit, recommendationRequested, Set.of());
+        }
+
+        public RerankRequest {
+            explicitMatchDishIds = explicitMatchDishIds == null ? Set.of() : Set.copyOf(explicitMatchDishIds);
+        }
     }
 
     record RerankResult(
@@ -29,7 +45,11 @@ public interface RecommendationReranker {
             String longTermMemory,
             String shortTermMemory,
             boolean fallbackUsed,
-            String fallbackReason
+            String fallbackReason,
+            List<String> foodTerms
     ) {
+        public RerankResult {
+            foodTerms = foodTerms == null ? List.of() : List.copyOf(foodTerms);
+        }
     }
 }

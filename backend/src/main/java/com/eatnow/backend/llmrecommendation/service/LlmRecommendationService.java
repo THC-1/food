@@ -3,9 +3,16 @@ package com.eatnow.backend.llmrecommendation.service;
 import com.eatnow.backend.common.enums.RoleCode;
 import com.eatnow.backend.common.exception.BusinessException;
 import com.eatnow.backend.common.utils.SecurityUtils;
+import com.eatnow.backend.config.VectorProperties;
 import com.eatnow.backend.llmrecommendation.config.LlmRecommendationProperties;
 import com.eatnow.backend.llmrecommendation.dto.LlmRecommendationChatRequest;
 import com.eatnow.backend.llmrecommendation.dto.LlmRecommendationConstraints;
+import com.eatnow.backend.llmrecommendation.intent.ConversationIntentMerger;
+import com.eatnow.backend.llmrecommendation.intent.ConversationIntentState;
+import com.eatnow.backend.llmrecommendation.intent.EffectiveRecommendationIntent;
+import com.eatnow.backend.llmrecommendation.intent.RecommendationIntent;
+import com.eatnow.backend.llmrecommendation.intent.RecommendationIntentAnalyzer;
+import com.eatnow.backend.llmrecommendation.intent.UserPreferenceMerger;
 import com.eatnow.backend.llmrecommendation.mapper.LlmRecommendationMapper;
 import com.eatnow.backend.llmrecommendation.mongo.MongoRecommendationStore;
 import com.eatnow.backend.llmrecommendation.rerank.LocalRecommendationReranker;
@@ -30,8 +37,11 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -39,11 +49,17 @@ import java.util.UUID;
 public class LlmRecommendationService {
 
     private final LlmRecommendationProperties properties;
+    private final VectorProperties vectorProperties;
     private final LlmRecommendationMapper recommendationMapper;
     private final LlmRecommendationProfileService profileService;
     private final LlmRecommendationScoringService scoringService;
     private final LlmRecommendationDiversitySampler diversitySampler;
     private final RecommendationReranker reranker;
+    private final RecommendationIntentAnalyzer intentParser;
+    private final UserPreferenceMerger preferenceMerger;
+    private final ConversationIntentMerger conversationIntentMerger;
+    private final DishCandidateFilterService candidateFilterService;
+    private final VectorDishRecallService vectorRecallService;
     private final ObjectProvider<MongoRecommendationStore> mongoStoreProvider;
 
     public LlmRecommendationChatVo dishChat(LlmRecommendationChatRequest request) {
@@ -73,44 +89,94 @@ public class LlmRecommendationService {
 
         LlmUserProfile profile = profileService.getOrRefreshProfile(userId, role);
         List<String> history = loadConversationHistory(conversationId, userId, role);
-
-        List<LlmCandidateDishVo> recalled = recommendationMapper.selectAvailableCandidateDishes(
-                request.getConstraints(),
-                properties.getRecallSize()
+        ConversationIntentState conversationState = loadConversationIntentState(conversationId, userId, role);
+        RecommendationIntent parsedIntent = parseCurrentIntent(request);
+        EffectiveRecommendationIntent effectiveIntent = conversationIntentMerger.merge(
+                request.getMessage(),
+                parsedIntent,
+                conversationState,
+                recommendationRequested
         );
-        decorate(recalled);
-        if (recalled.isEmpty()) {
+        RecommendationIntent mergedIntent = preferenceMerger.merge(effectiveIntent.intent(), profile);
+        if (mergedIntent == null) {
+            mergedIntent = effectiveIntent.intent();
+        }
+        EffectiveRecommendationIntent finalEffectiveIntent = new EffectiveRecommendationIntent(
+                mergedIntent,
+                effectiveIntent.updatedState(),
+                effectiveIntent.recommendationRequested(),
+                effectiveIntent.explicitFoodTerms(),
+                effectiveIntent.confirmedPending()
+        );
+        String effectiveMessage = StringUtils.hasText(finalEffectiveIntent.intent().getSemanticQueryText())
+                ? finalEffectiveIntent.intent().getSemanticQueryText()
+                : request.getMessage();
+        List<String> explicitFoodTerms = new ArrayList<>(finalEffectiveIntent.explicitFoodTerms());
+
+        CandidateRecallResult recallResult = recallCandidates(request, mergedIntent, explicitFoodTerms);
+        List<LlmCandidateDishVo> recalled = recallResult.candidates();
+        if (recalled.isEmpty() && !recallResult.vectorRecallUsed()) {
             recalled = recommendationMapper.selectPopularCandidateDishes(properties.getRecallSize());
             decorate(recalled);
         }
-        if (recalled.isEmpty() && recommendationRequested) {
+        if (recalled.isEmpty() && finalEffectiveIntent.recommendationRequested()) {
             throw new BusinessException(HttpStatus.NOT_FOUND, "No on-sale dishes are available for LLM recommendation");
         }
 
-        scoringService.score(recalled, profile, request.getMessage(), request.getConstraints());
-        List<LlmCandidateDishVo> popularFillers = recommendationMapper.selectPopularCandidateDishes(properties.getRecallSize());
+        scoringService.score(recalled, profile, effectiveMessage, request.getConstraints());
+        List<LlmCandidateDishVo> popularFillers = recallResult.vectorRecallUsed()
+                ? List.of()
+                : recommendationMapper.selectPopularCandidateDishes(properties.getRecallSize());
         decorate(popularFillers);
-        scoringService.score(popularFillers, profile, request.getMessage(), request.getConstraints());
+        scoringService.score(popularFillers, profile, effectiveMessage, request.getConstraints());
 
         int sampleSize = Math.max(limit, properties.getSampleSize());
         List<LlmCandidateDishVo> sampled = diversitySampler.sample(recalled, popularFillers, sampleSize);
         RecommendationReranker.RerankResult rerankResult = reranker.rerank(
                 new RecommendationReranker.RerankRequest(
-                        request.getMessage(),
+                        effectiveMessage,
                         profile,
                         history,
                         sampled,
                         limit,
-                        recommendationRequested
+                        finalEffectiveIntent.recommendationRequested(),
+                        explicitMatchDishIds(sampled, finalEffectiveIntent.explicitFoodTerms())
                 )
         );
+
+        List<String> llmFoodTerms = rerankResult.foodTerms();
+        if (llmFoodTerms != null && !llmFoodTerms.isEmpty()) {
+            llmFoodTerms.stream()
+                    .filter(term -> term != null && term.length() <= 10)
+                    .limit(5)
+                    .forEach(term -> finalEffectiveIntent.updatedState().getExplicitFoodTerms().add(term));
+        }
 
         List<LlmRecommendationItemVo> recommendations = toRecommendationItems(
                 rerankResult.rankedCandidates(),
                 rerankResult.reasons()
         );
+        logRecommendationObservation(
+                conversationId,
+                userId,
+                role,
+                finalEffectiveIntent.recommendationRequested(),
+                recallResult,
+                sampled,
+                recommendations,
+                rerankResult
+        );
         boolean memoryUpdated = updateProfileMemory(profile, rerankResult);
-        saveConversation(conversationId, userId, role, request.getMessage(), rerankResult.reply(), rerankResult, recommendations);
+        saveConversation(
+                conversationId,
+                userId,
+                role,
+                request.getMessage(),
+                rerankResult.reply(),
+                rerankResult,
+                recommendations,
+                finalEffectiveIntent.updatedState()
+        );
         return LlmRecommendationChatVo.builder()
                 .conversationId(conversationId)
                 .action(rerankResult.action())
@@ -118,12 +184,234 @@ public class LlmRecommendationService {
                 .recommendations(recommendations)
                 .fallbackUsed(rerankResult.fallbackUsed())
                 .fallbackReason(rerankResult.fallbackReason())
+                .vectorRecallUsed(recallResult.vectorRecallUsed())
+                .vectorFallbackUsed(recallResult.vectorFallbackUsed())
+                .vectorFallbackReason(recallResult.vectorFallbackReason())
                 .conversationSummary(rerankResult.conversationSummary())
                 .longTermMemory(profile.getLongTermMemory())
                 .shortTermMemory(profile.getShortTermMemory())
                 .memoryUpdated(memoryUpdated)
                 .profileUpdatedAt(profile.getUpdatedAt())
                 .build();
+    }
+
+    private CandidateRecallResult recallCandidates(
+            LlmRecommendationChatRequest request,
+            RecommendationIntent mergedIntent,
+            List<String> explicitFoodTerms
+    ) {
+        if (!vectorProperties.isEnabled()) {
+            List<LlmCandidateDishVo> candidates = selectSqlCandidates(request);
+            return new CandidateRecallResult(candidates, false, false, null, candidates.size(), 0);
+        }
+
+        List<Long> allowedDishIds = candidateFilterService.selectAllowedDishIds(
+                request.getConstraints(),
+                mergedIntent,
+                vectorAllowedCandidateLimit()
+        );
+        if (allowedDishIds.isEmpty()) {
+            return new CandidateRecallResult(List.of(), true, false, null, 0, 0);
+        }
+
+        String semanticQueryText = StringUtils.hasText(mergedIntent.getSemanticQueryText())
+                ? mergedIntent.getSemanticQueryText()
+                : request.getMessage();
+        List<Long> protectedDishIds = explicitFoodTerms == null || explicitFoodTerms.isEmpty()
+                ? List.of()
+                : candidateFilterService.selectProtectedDishIds(
+                request.getConstraints(),
+                mergedIntent,
+                explicitFoodTerms,
+                properties.getRecallSize()
+        );
+        VectorDishRecallService.RecallResult vectorRecallResult = vectorRecallService.recallWithDiagnostics(
+                semanticQueryText,
+                allowedDishIds
+        );
+        boolean vectorFallbackUsed = vectorRecallResult.fallbackUsed();
+        String vectorFallbackReason = vectorRecallResult.fallbackReason();
+        List<VectorDishRecallService.RecalledDish> vectorRecalled = vectorRecallResult.dishes();
+        if (vectorFallbackUsed) {
+            log.warn("Vector recall unavailable, using SQL candidate order, reason={}", vectorFallbackReason);
+        } else {
+            log.info("Vector recall completed, semanticQueryLength={}, recalledCount={}, allowedCount={}",
+                    semanticQueryText == null ? null : semanticQueryText.length(),
+                    vectorRecalled.size(),
+                    allowedDishIds.size());
+        }
+        List<Long> vectorDishIds = vectorRecalled.stream()
+                .map(VectorDishRecallService.RecalledDish::dishId)
+                .filter(id -> id != null && allowedDishIds.contains(id))
+                .distinct()
+                .toList();
+        Map<Long, Double> vectorScores = vectorRecalled.stream()
+                .filter(result -> result.dishId() != null)
+                .collect(Collectors.toMap(
+                        VectorDishRecallService.RecalledDish::dishId,
+                        VectorDishRecallService.RecalledDish::score,
+                        (first, ignored) -> first,
+                        LinkedHashMap::new
+                ));
+
+        List<Long> selectedDishIds = fillWithProtectedAndSqlCandidates(protectedDishIds, vectorDishIds, allowedDishIds);
+        List<LlmCandidateDishVo> candidates = loadCandidatesPreservingOrder(selectedDishIds);
+        for (LlmCandidateDishVo candidate : candidates) {
+            candidate.setVectorScore(vectorScores.get(candidate.getDishId()));
+            if (candidate.getVectorScore() != null && StringUtils.hasText(semanticQueryText)) {
+                candidate.setSemanticMatchText(semanticQueryText);
+            }
+        }
+        decorate(candidates);
+        return new CandidateRecallResult(
+                candidates,
+                true,
+                vectorFallbackUsed,
+                vectorFallbackReason,
+                allowedDishIds.size(),
+                vectorRecalled.size()
+        );
+    }
+
+    private List<LlmCandidateDishVo> selectSqlCandidates(LlmRecommendationChatRequest request) {
+        List<LlmCandidateDishVo> candidates = recommendationMapper.selectAvailableCandidateDishes(
+                    request.getConstraints(),
+                    properties.getRecallSize()
+            );
+        decorate(candidates);
+        return candidates;
+    }
+
+    private int vectorAllowedCandidateLimit() {
+        return Math.max(properties.getRecallSize(), vectorProperties.getFilteredCandidateLimit());
+    }
+
+    private List<Long> fillWithProtectedAndSqlCandidates(
+            List<Long> protectedDishIds,
+            List<Long> vectorDishIds,
+            List<Long> allowedDishIds
+    ) {
+        List<Long> selected = new ArrayList<>();
+        Set<Long> selectedSet = new java.util.LinkedHashSet<>();
+        for (Long dishId : protectedDishIds == null ? List.<Long>of() : protectedDishIds) {
+            if (dishId != null && allowedDishIds.contains(dishId) && selectedSet.add(dishId)) {
+                selected.add(dishId);
+            }
+        }
+        for (Long dishId : vectorDishIds == null ? List.<Long>of() : vectorDishIds) {
+            if (selected.size() >= properties.getRecallSize()) {
+                break;
+            }
+            if (dishId != null && allowedDishIds.contains(dishId) && selectedSet.add(dishId)) {
+                selected.add(dishId);
+            }
+        }
+        for (Long allowedDishId : allowedDishIds) {
+            if (selected.size() >= properties.getRecallSize()) {
+                break;
+            }
+            if (allowedDishId != null && selectedSet.add(allowedDishId)) {
+                selected.add(allowedDishId);
+            }
+        }
+        return selected;
+    }
+
+    private RecommendationIntent parseCurrentIntent(LlmRecommendationChatRequest request) {
+        try {
+            return intentParser.parse(request.getMessage());
+        } catch (RuntimeException exception) {
+            log.warn("Recommendation intent parsing failed, using raw message as semantic query", exception);
+            return RecommendationIntent.builder()
+                    .semanticQueryText(request.getMessage())
+                    .build();
+        }
+    }
+
+    private List<LlmCandidateDishVo> loadCandidatesPreservingOrder(List<Long> dishIds) {
+        if (dishIds == null || dishIds.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, LlmCandidateDishVo> byId = recommendationMapper.selectCandidateDishesByIds(dishIds).stream()
+                .collect(Collectors.toMap(
+                        LlmCandidateDishVo::getDishId,
+                        candidate -> candidate,
+                        (first, ignored) -> first,
+                        LinkedHashMap::new
+                ));
+        List<LlmCandidateDishVo> ordered = new ArrayList<>();
+        for (Long dishId : dishIds) {
+            LlmCandidateDishVo candidate = byId.get(dishId);
+            if (candidate != null) {
+                ordered.add(candidate);
+            }
+        }
+        return ordered;
+    }
+
+    private void logRecommendationObservation(
+            String conversationId,
+            Long userId,
+            String role,
+            boolean recommendationRequested,
+            CandidateRecallResult recallResult,
+            List<LlmCandidateDishVo> sampled,
+            List<LlmRecommendationItemVo> recommendations,
+            RecommendationReranker.RerankResult rerankResult
+    ) {
+        log.info(
+                "LLM recommendation observation conversationId={} userId={} role={} recommendationRequested={} hardFilterCandidateCount={} recalledCandidateCount={} vectorRecallUsed={} vectorRecalledCount={} vectorFallbackUsed={} vectorFallbackReason={} sampledCandidateCount={} finalRecommendationIds={} fallbackUsed={} fallbackReason={}",
+                conversationId,
+                userId,
+                role,
+                recommendationRequested,
+                recallResult.hardFilterCandidateCount(),
+                recallResult.candidates().size(),
+                recallResult.vectorRecallUsed(),
+                recallResult.vectorRecalledCount(),
+                recallResult.vectorFallbackUsed(),
+                recallResult.vectorFallbackReason(),
+                sampled == null ? 0 : sampled.size(),
+                recommendationIds(recommendations),
+                rerankResult.fallbackUsed(),
+                rerankResult.fallbackReason()
+        );
+    }
+
+    private List<Long> recommendationIds(List<LlmRecommendationItemVo> recommendations) {
+        if (recommendations == null || recommendations.isEmpty()) {
+            return List.of();
+        }
+        return recommendations.stream()
+                .map(LlmRecommendationItemVo::getDishId)
+                .toList();
+    }
+
+    private Set<Long> explicitMatchDishIds(List<LlmCandidateDishVo> candidates, Set<String> explicitFoodTerms) {
+        if (candidates == null || candidates.isEmpty() || explicitFoodTerms == null || explicitFoodTerms.isEmpty()) {
+            return Set.of();
+        }
+        return candidates.stream()
+                .filter(candidate -> matchesAnyExplicitTerm(candidate, explicitFoodTerms))
+                .map(LlmCandidateDishVo::getDishId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+    }
+
+    private boolean matchesAnyExplicitTerm(LlmCandidateDishVo candidate, Set<String> explicitFoodTerms) {
+        return explicitFoodTerms.stream().anyMatch(term ->
+                containsTerm(candidate.getName(), term)
+                        || containsTerm(candidate.getDescription(), term)
+                        || containsTerm(candidate.getCategoryName(), term)
+                        || containsTerm(candidate.getMerchantName(), term)
+                        || containsTerm(candidate.getStallName(), term)
+                        || containsTerm(candidate.getCanteenName(), term)
+                        || (candidate.getTags() != null && candidate.getTags().stream().anyMatch(tag -> containsTerm(tag, term)))
+        );
+    }
+
+    private boolean containsTerm(String value, String term) {
+        return StringUtils.hasText(value) && StringUtils.hasText(term) && value.contains(term);
     }
 
     private void decorate(List<LlmCandidateDishVo> candidates) {
@@ -222,7 +510,8 @@ public class LlmRecommendationService {
             String userMessage,
             String assistantReply,
             RecommendationReranker.RerankResult rerankResult,
-            List<LlmRecommendationItemVo> recommendations
+            List<LlmRecommendationItemVo> recommendations,
+            ConversationIntentState intentState
     ) {
         Optional<MongoRecommendationStore> store = getMongoStore();
         if (store.isEmpty()) {
@@ -249,10 +538,27 @@ public class LlmRecommendationService {
             conversation.setLastRecommendations(recommendations);
             conversation.setLastAction(rerankResult.action());
             conversation.setConversationSummary(rerankResult.conversationSummary());
+            conversation.setIntentState(intentState);
             conversation.setUpdatedAt(LocalDateTime.now());
             store.get().saveConversation(conversation);
         } catch (RuntimeException exception) {
             log.warn("Mongo conversation save failed, recommendation response has already been built", exception);
+        }
+    }
+
+    private ConversationIntentState loadConversationIntentState(String conversationId, Long userId, String role) {
+        Optional<MongoRecommendationStore> store = getMongoStore();
+        if (store.isEmpty()) {
+            return null;
+        }
+        try {
+            return store.get()
+                    .findConversation(conversationId, userId, role)
+                    .map(MongoRecommendationStore.ConversationDocument::getIntentState)
+                    .orElse(null);
+        } catch (RuntimeException exception) {
+            log.warn("Mongo conversation intent state read failed, recommendation continues without state", exception);
+            return null;
         }
     }
 
@@ -325,5 +631,15 @@ public class LlmRecommendationService {
             return UUID.randomUUID().toString();
         }
         return conversationId.trim();
+    }
+
+    private record CandidateRecallResult(
+            List<LlmCandidateDishVo> candidates,
+            boolean vectorRecallUsed,
+            boolean vectorFallbackUsed,
+            String vectorFallbackReason,
+            int hardFilterCandidateCount,
+            int vectorRecalledCount
+    ) {
     }
 }

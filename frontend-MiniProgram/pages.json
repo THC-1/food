@@ -14,6 +14,12 @@
       }
     },
     {
+      "path": "pages/rankings/index",
+      "style": {
+        "navigationBarTitleText": "排行"
+      }
+    },
+    {
       "path": "pages/dishes/index",
       "style": {
         "navigationBarTitleText": "菜品"
@@ -47,7 +53,32 @@
     {
       "path": "pages/lottery/index",
       "style": {
-        "navigationBarTitleText": "今天吃什么"
+        "navigationBarTitleText": "今天吃什么",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/coupon-draw/index",
+      "style": {
+        "navigationBarTitleText": "每日抽券"
+      }
+    },
+    {
+      "path": "pages/coupon-exchange/index",
+      "style": {
+        "navigationBarTitleText": "积分换券"
+      }
+    },
+    {
+      "path": "pages/lottery-rules/index",
+      "style": {
+        "navigationBarTitleText": "抽签规则"
+      }
+    },
+    {
+      "path": "pages/order-confirm/index",
+      "style": {
+        "navigationBarTitleText": "确认订单"
       }
     },
     {
@@ -61,6 +92,48 @@
       "path": "pages/mine/index",
       "style": {
         "navigationBarTitleText": "我的"
+      }
+    },
+    {
+      "path": "pages/mine-favorites/index",
+      "style": {
+        "navigationBarTitleText": "我的收藏"
+      }
+    },
+    {
+      "path": "pages/mine-history/index",
+      "style": {
+        "navigationBarTitleText": "抽签记录"
+      }
+    },
+    {
+      "path": "pages/mine-orders/index",
+      "style": {
+        "navigationBarTitleText": "我的订单"
+      }
+    },
+    {
+      "path": "pages/mine-order-detail/index",
+      "style": {
+        "navigationBarTitleText": "订单详情"
+      }
+    },
+    {
+      "path": "pages/mine-posts/index",
+      "style": {
+        "navigationBarTitleText": "我的分享"
+      }
+    },
+    {
+      "path": "pages/mine-edit/index",
+      "style": {
+        "navigationBarTitleText": "编辑资料"
+      }
+    },
+    {
+      "path": "pages/mine-preferences/index",
+      "style": {
+        "navigationBarTitleText": "偏好设置"
       }
     },
     {
@@ -110,7 +183,7 @@
   "tabBar": {
     "color": "#8A7A68",
     "selectedColor": "#E94B35",
-    "backgroundColor": "#FFFDF7",
+    "backgroundColor": "#FFFFFF",
     "borderStyle": "white",
     "list": [
       {
@@ -120,8 +193,8 @@
         "selectedIconPath": "static/tabbar/home-active.png"
       },
       {
-        "pagePath": "pages/canteens/index",
-        "text": "食堂",
+        "pagePath": "pages/rankings/index",
+        "text": "排行",
         "iconPath": "static/tabbar/canteen.png",
         "selectedIconPath": "static/tabbar/canteen-active.png"
       },

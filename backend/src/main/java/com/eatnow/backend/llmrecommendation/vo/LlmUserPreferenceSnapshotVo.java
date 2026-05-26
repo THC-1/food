@@ -14,4 +14,6 @@ public class LlmUserPreferenceSnapshotVo {
     private BigDecimal maxPrice;
     private String tastePreference;
     private String avoidTags;
+    private String longTermMemory;
+    private String shortTermMemory;
 }

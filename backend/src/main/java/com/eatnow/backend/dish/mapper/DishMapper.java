@@ -7,6 +7,7 @@ import com.eatnow.backend.dish.vo.DishDetailVo;
 import com.eatnow.backend.dish.vo.DishImageRelationVo;
 import com.eatnow.backend.dish.vo.DishListVo;
 import com.eatnow.backend.dish.vo.DishTagRelationVo;
+import com.eatnow.backend.vector.DishVectorSourceRow;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -30,6 +31,10 @@ public interface DishMapper extends BaseMapper<Dish> {
     List<DishTagRelationVo> selectDishTagsByDishIds(@Param("dishIds") List<Long> dishIds);
 
     List<DishImageRelationVo> selectDishImagesByDishIds(@Param("dishIds") List<Long> dishIds);
+
+    List<DishVectorSourceRow> selectDishVectorSourceRows();
+
+    List<Long> selectNonIndexableDishIds();
 
     String selectCurrentRecommendReason(@Param("dishId") Long dishId);
 

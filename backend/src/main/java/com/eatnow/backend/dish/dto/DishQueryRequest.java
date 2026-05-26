@@ -19,6 +19,8 @@ public class DishQueryRequest {
     private BigDecimal minScore;
     private String keyword;
     private String status;
+    private String sort;
+    private Long excludeId;
     private Boolean manage;
 
     @Min(value = 1, message = "page must be greater than or equal to 1")

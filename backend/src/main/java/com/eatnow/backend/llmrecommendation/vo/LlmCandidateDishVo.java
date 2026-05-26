@@ -36,4 +36,6 @@ public class LlmCandidateDishVo {
     private List<String> images = new ArrayList<>();
     private List<String> tags = new ArrayList<>();
     private double softScore;
+    private Double vectorScore;
+    private String semanticMatchText;
 }

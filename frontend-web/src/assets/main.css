@@ -664,6 +664,46 @@ textarea:focus {
   padding: 4px 8px;
 }
 
+.vector-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+  gap: 14px;
+}
+
+.vector-summary {
+  align-self: start;
+}
+
+.vector-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.vector-metrics article {
+  display: grid;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fffdf7;
+  padding: 12px;
+}
+
+.vector-metrics strong {
+  font-size: 24px;
+}
+
+.vector-metrics span,
+.vector-log p {
+  color: var(--muted);
+  margin: 0;
+}
+
+.vector-log {
+  display: grid;
+  gap: 8px;
+}
+
 .table-wrap {
   overflow-x: auto;
 }
@@ -953,6 +993,10 @@ textarea:focus {
     grid-template-columns: 1fr;
   }
 
+  .vector-layout {
+    grid-template-columns: 1fr;
+  }
+
   .span-2 {
     grid-column: auto;
   }
@@ -1045,6 +1089,7 @@ textarea:focus {
 
   .stats-grid,
   .merchant-grid,
+  .vector-metrics,
   .form-grid,
   .detail-grid {
     grid-template-columns: 1fr;

@@ -56,6 +56,19 @@ class LlmRecommendationScoringServiceTest {
         assertThat(avoided.getSoftScore()).isLessThan(normal.getSoftScore());
     }
 
+    @Test
+    void vectorScoreRaisesSemanticMatchCandidate() {
+        LlmCandidateDishVo semanticMatch = dish(1L, "semantic soup", BigDecimal.valueOf(15), List.of("light"));
+        LlmCandidateDishVo weakMatch = dish(2L, "plain rice", BigDecimal.valueOf(15), List.of("staple"));
+        semanticMatch.setVectorScore(0.95);
+        weakMatch.setVectorScore(0.20);
+        LlmUserProfile profile = profile(Set.of(), Set.of());
+
+        scoringService.score(List.of(semanticMatch, weakMatch), profile, "light soup", null);
+
+        assertThat(semanticMatch.getSoftScore()).isGreaterThan(weakMatch.getSoftScore());
+    }
+
     private LlmCandidateDishVo dish(Long id, String name, BigDecimal price, List<String> tags) {
         LlmCandidateDishVo dish = new LlmCandidateDishVo();
         dish.setDishId(id);

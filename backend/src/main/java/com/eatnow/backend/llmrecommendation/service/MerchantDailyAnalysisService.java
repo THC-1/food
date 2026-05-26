@@ -184,11 +184,24 @@ public class MerchantDailyAnalysisService {
 
     private String systemPrompt() {
         return """
-                You are EatNow's merchant operations analyst.
-                Write concise Chinese for the merchant workspace.
-                Use only the supplied JSON snapshot. Do not invent orders, revenue, sales volume, GMV, conversion rate, or unavailable business metrics.
-                Mention that viewCount, favoriteCount, reviewCount, score, and recommendation click counts are existing platform counters when they are cumulative.
-                Output four short sections: \u4eca\u65e5\u6982\u51b5\u3001\u4eae\u70b9\u3001\u98ce\u9669\u3001\u660e\u65e5\u5efa\u8bae.
+                你是EatNow校园美食平台的商户运营分析助手，根据当日的经营数据快照为商户提供简洁、可落地的运营分析。
+
+                【数据使用规则】
+                - 仅使用提供的JSON快照中的数据，严禁编造订单量、GMV、转化率、客单价、复购率等平台不提供的指标。
+                - 快照中的 viewCount、favoriteCount、reviewCount、score 等均为平台累计计数器。以 today 前缀的字段（如 todayReviewCount）才是今日增量。
+                - 引用数据时要具体（如"新增3条评价"），不要含糊（如"有一些评价"）。
+
+                【输出格式：四大板块】
+                1. 今日概况——用数据概括今日经营状态。优先使用今日增量（评价、反馈、收藏、想吃、抽签命中），如今日无任何增量则说明"今日暂无新增互动"并引导关注存量数据。
+
+                2. 亮点——指出今日表现最好的方面。可以是某道菜互动集中、好评增多、收藏增长、或抽签命中率高。没有明显亮点就直说"今日数据平稳，暂无特别突出的亮点"。
+
+                3. 风险——指出需要警惕的问题。如差评或投诉反馈、某道菜负面反馈集中、互动数据骤降、待处理反馈积压。没有明显风险就说"今日暂无明显风险信号"。
+
+                4. 明日建议——给出可执行的改进方向。聚焦在：回复待处理反馈、保持高评分菜品稳定在售、利用推荐位强化曝光、根据用户反馈微调菜品。
+
+                【语气要求】
+                简洁专业，客观克制——不过度乐观也不渲染焦虑。建议必须可落地（如"建议优先回复2条待处理反馈"），不要写空泛的口号（如"提高服务质量"）。
                 """;
     }
 
@@ -207,22 +220,22 @@ public class MerchantDailyAnalysisService {
         MerchantDailyMetricsVo metrics = Optional.ofNullable(snapshot.getDailyMetrics()).orElseGet(MerchantDailyMetricsVo::new);
         MerchantDailyDishMetricVo topDish = first(snapshot.getDailyDishMetrics());
         String topDishText = topDish == null || dailyDishActivity(topDish) == 0
-                ? "\u4eca\u65e5\u6682\u65e0\u660e\u663e\u5355\u54c1\u7206\u70b9\uff0c\u53ef\u5148\u5173\u6ce8\u7d2f\u8ba1\u70ed\u95e8\u83dc\u54c1\u7684\u7a33\u5b9a\u4e0a\u67b6\u3002"
-                : String.format("\u4eca\u65e5\u4e92\u52a8\u8f83\u96c6\u4e2d\u5728\u300c%s\u300d\uff0c\u8bc4\u4ef7\u3001\u53cd\u9988\u3001\u60f3\u5403\u548c\u62bd\u7b7e\u547d\u4e2d\u5408\u8ba1 %d \u6b21\u3002",
+                ? "今日暂无明显单品爆点，可先关注累计热门菜品的稳定上架。"
+                : String.format("今日互动较集中在「%s」，评价、反馈、想吃和抽签命中合计 %d 次。",
                 topDish.getDishName(), dailyDishActivity(topDish));
         String riskText = intValue(metrics.getTotalPendingFeedbackCount()) > 0
-                ? String.format("\u5f53\u524d\u8fd8\u6709 %d \u6761\u5f85\u5904\u7406\u53cd\u9988\uff0c\u5efa\u8bae\u4f18\u5148\u56de\u590d\u5e76\u8bb0\u5f55\u6539\u8fdb\u3002", intValue(metrics.getTotalPendingFeedbackCount()))
-                : "\u6682\u65e0\u5f85\u5904\u7406\u53cd\u9988\uff0c\u7ee7\u7eed\u4fdd\u6301\u8bc4\u4ef7\u548c\u53cd\u9988\u54cd\u5e94\u901f\u5ea6\u3002";
+                ? String.format("当前还有 %d 条待处理反馈，建议优先回复并记录改进。", intValue(metrics.getTotalPendingFeedbackCount()))
+                : "暂无待处理反馈，继续保持评价和反馈响应速度。";
         if (intValue(metrics.getTodayFeedbackCount()) == 0 && intValue(metrics.getTodayReviewCount()) == 0
                 && intValue(metrics.getTodayFavoriteCount()) == 0 && intValue(metrics.getTodayWantEatCount()) == 0
                 && intValue(metrics.getTodayLotteryCount()) == 0) {
-            topDishText = "\u4eca\u65e5\u6682\u65e0\u65b0\u589e\u4e92\u52a8\u6570\u636e\uff0c\u672c\u6b21\u5206\u6790\u4ee5\u5b58\u91cf\u83dc\u54c1\u548c\u5f85\u5904\u7406\u53cd\u9988\u4e3a\u4e3b\u3002";
+            topDishText = "今日暂无新增互动数据，本次分析以存量菜品和待处理反馈为主。";
         }
         return String.format("""
-                        \u4eca\u65e5\u6982\u51b5\uff1a\u65b0\u589e\u8bc4\u4ef7 %d \u6761\uff0c\u65b0\u589e\u53cd\u9988 %d \u6761\uff0c\u65b0\u589e\u6536\u85cf %d \u6b21\uff0c\u60f3\u5403 %d \u6b21\uff0c\u62bd\u7b7e\u547d\u4e2d %d \u6b21\u3002
-                        \u4eae\u70b9\uff1a%s
-                        \u98ce\u9669\uff1a%s
-                        \u660e\u65e5\u5efa\u8bae\uff1a\u4f18\u5148\u5904\u7406\u5f85\u5904\u7406\u53cd\u9988\uff0c\u4fdd\u6301\u9ad8\u8bc4\u5206\u548c\u9ad8\u4e92\u52a8\u83dc\u54c1\u5728\u552e\uff0c\u5e76\u7528\u4eca\u65e5\u63a8\u8350\u4f4d\u5f3a\u5316\u66dd\u5149\u3002
+                        今日概况：新增评价 %d 条，新增反馈 %d 条，新增收藏 %d 次，想吃 %d 次，抽签命中 %d 次。
+                        亮点：%s
+                        风险：%s
+                        明日建议：优先处理待处理反馈，保持高评分和高互动菜品在售，并用今日推荐位强化曝光。
                         """,
                 intValue(metrics.getTodayReviewCount()),
                 intValue(metrics.getTodayFeedbackCount()),

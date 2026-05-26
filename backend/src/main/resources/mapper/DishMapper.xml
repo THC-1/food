@@ -25,6 +25,9 @@
         <if test="query.merchantId != null">
             AND d.merchant_id = #{query.merchantId}
         </if>
+        <if test="query.excludeId != null">
+            AND d.id != #{query.excludeId}
+        </if>
         <if test="query.categoryId != null">
             AND d.category_id = #{query.categoryId}
         </if>
@@ -87,6 +90,9 @@
             d.price,
             d.category_id AS categoryId,
             cg.name AS categoryName,
+            c.name AS canteenName,
+            s.name AS stallName,
+            m.name AS merchantName,
             d.average_score AS score,
             d.status,
             d.view_count AS viewCount,
@@ -94,7 +100,14 @@
             d.review_count AS commentCount
         <include refid="DishBaseJoins"/>
         <include refid="DishBaseFilters"/>
-        ORDER BY d.average_score DESC, d.id DESC
+        <choose>
+            <when test="query.sort == 'random'">
+                ORDER BY RAND()
+            </when>
+            <otherwise>
+                ORDER BY d.average_score DESC, d.id DESC
+            </otherwise>
+        </choose>
         LIMIT #{offset}, #{size}
     </select>
 
@@ -200,6 +213,45 @@
             #{dishId}
         </foreach>
         ORDER BY di.is_cover DESC, di.sort_order ASC, di.id ASC
+    </select>
+
+    <select id="selectDishVectorSourceRows" resultType="com.eatnow.backend.vector.DishVectorSourceRow">
+        SELECT
+            d.id AS dishId,
+            d.category_id AS categoryId,
+            d.name AS dishName,
+            cg.name AS categoryName,
+            d.description,
+            t.name AS tagName
+        FROM dish d
+        INNER JOIN merchant m ON m.id = d.merchant_id
+        INNER JOIN stall s ON s.id = d.stall_id
+        INNER JOIN canteen c ON c.id = d.canteen_id
+        LEFT JOIN category cg ON cg.id = d.category_id
+        LEFT JOIN dish_tag dt ON dt.dish_id = d.id
+        LEFT JOIN tag t ON t.id = dt.tag_id AND t.status = 'ACTIVE'
+        WHERE m.apply_status = 'APPROVED'
+          AND m.status = 'OPEN'
+          AND s.status = 'OPEN'
+          AND c.status = 'OPEN'
+          AND d.status = 'ON_SALE'
+        ORDER BY d.id ASC, t.sort_order ASC, t.id ASC
+    </select>
+
+    <select id="selectNonIndexableDishIds" resultType="java.lang.Long">
+        SELECT d.id
+        FROM dish d
+        INNER JOIN merchant m ON m.id = d.merchant_id
+        INNER JOIN stall s ON s.id = d.stall_id
+        INNER JOIN canteen c ON c.id = d.canteen_id
+        WHERE NOT (
+            m.apply_status = 'APPROVED'
+            AND m.status = 'OPEN'
+            AND s.status = 'OPEN'
+            AND c.status = 'OPEN'
+            AND d.status = 'ON_SALE'
+        )
+        ORDER BY d.id ASC
     </select>
 
     <select id="selectCurrentRecommendReason" resultType="java.lang.String">

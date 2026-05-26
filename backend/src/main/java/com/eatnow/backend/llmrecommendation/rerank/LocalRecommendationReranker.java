@@ -38,7 +38,8 @@ public class LocalRecommendationReranker implements RecommendationReranker {
                 request.profile() == null ? null : request.profile().getLongTermMemory(),
                 request.profile() == null ? null : request.profile().getShortTermMemory(),
                 true,
-                "\u672a\u89e6\u53d1\u63a8\u8350\uff0c\u5df2\u8fd4\u56de\u672c\u5730\u8ffd\u95ee\u3002"
+                "\u672a\u89e6\u53d1\u63a8\u8350\uff0c\u5df2\u8fd4\u56de\u672c\u5730\u8ffd\u95ee\u3002",
+                List.of()
         );
     }
 
@@ -48,7 +49,11 @@ public class LocalRecommendationReranker implements RecommendationReranker {
                         .thenComparing(candidate -> candidate.getScore() == null ? BigDecimal.ZERO : candidate.getScore(), Comparator.reverseOrder())
                         .thenComparing(LlmCandidateDishVo::getDishId, Comparator.nullsLast(Comparator.reverseOrder())))
                 .toList();
-        List<LlmCandidateDishVo> ranked = pickDistinctCategories(sorted, request.limit());
+        List<LlmCandidateDishVo> ranked = pickExplicitThenDistinctCategories(
+                sorted,
+                request.limit(),
+                request.explicitMatchDishIds()
+        );
         Map<Long, String> reasons = new LinkedHashMap<>();
         for (LlmCandidateDishVo candidate : ranked) {
             reasons.put(candidate.getDishId(), buildReason(candidate));
@@ -62,7 +67,8 @@ public class LocalRecommendationReranker implements RecommendationReranker {
                 request.profile() == null ? null : request.profile().getLongTermMemory(),
                 request.profile() == null ? null : request.profile().getShortTermMemory(),
                 true,
-                fallbackReason
+                fallbackReason,
+                List.of()
         );
     }
 
@@ -78,6 +84,41 @@ public class LocalRecommendationReranker implements RecommendationReranker {
                 continue;
             }
             ranked.add(candidate);
+            usedCategories.add(categoryKey);
+        }
+        return ranked;
+    }
+
+    private List<LlmCandidateDishVo> pickExplicitThenDistinctCategories(
+            List<LlmCandidateDishVo> sorted,
+            int limit,
+            Set<Long> explicitMatchDishIds
+    ) {
+        List<LlmCandidateDishVo> ranked = new ArrayList<>();
+        Set<Long> usedIds = new LinkedHashSet<>();
+        Set<String> usedCategories = new LinkedHashSet<>();
+        for (LlmCandidateDishVo candidate : sorted) {
+            if (ranked.size() >= limit) {
+                return ranked;
+            }
+            if (explicitMatchDishIds.contains(candidate.getDishId()) && usedIds.add(candidate.getDishId())) {
+                ranked.add(candidate);
+                usedCategories.add(categoryKey(candidate));
+            }
+        }
+        for (LlmCandidateDishVo candidate : sorted) {
+            if (ranked.size() >= limit) {
+                break;
+            }
+            if (usedIds.contains(candidate.getDishId())) {
+                continue;
+            }
+            String categoryKey = categoryKey(candidate);
+            if (usedCategories.contains(categoryKey)) {
+                continue;
+            }
+            ranked.add(candidate);
+            usedIds.add(candidate.getDishId());
             usedCategories.add(categoryKey);
         }
         return ranked;
