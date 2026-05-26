@@ -172,6 +172,12 @@
       "style": {
         "navigationBarTitleText": "留言反馈"
       }
+    },
+    {
+      "path": "pages/merchant/settlement/index",
+      "style": {
+        "navigationBarTitleText": "结算明细"
+      }
     }
   ],
   "globalStyle": {
