@@ -596,6 +596,44 @@ create index idx_merchant_recommendation_merchant
 create index idx_merchant_recommendation_type_status
     on merchant_recommendation (recommend_type, status);
 
+create table merchant_settlement_account
+(
+    id                   bigint unsigned auto_increment comment 'Primary key'
+        primary key,
+    merchant_id          bigint unsigned                          not null comment 'Merchant ID',
+    available_balance    decimal(10, 2) default 0.00              not null comment 'Available settlement balance',
+    total_settled_amount decimal(10, 2) default 0.00              not null comment 'Lifetime settled order amount',
+    created_at           datetime       default CURRENT_TIMESTAMP not null comment 'Creation time',
+    updated_at           datetime       default CURRENT_TIMESTAMP not null on update CURRENT_TIMESTAMP comment 'Update time',
+    constraint uk_merchant_settlement_account_merchant
+        unique (merchant_id),
+    constraint fk_merchant_settlement_account_merchant
+        foreign key (merchant_id) references merchant (id)
+)
+    comment 'Merchant settlement balance account' charset = utf8mb4;
+
+create table merchant_settlement_ledger
+(
+    id              bigint unsigned auto_increment comment 'Primary key'
+        primary key,
+    merchant_id     bigint unsigned                       not null comment 'Merchant ID',
+    order_id        bigint unsigned                       not null comment 'Source meal order ID',
+    transaction_no  varchar(64) default ''                not null,
+    settlement_type varchar(32) default 'ORDER_COMPLETED' not null comment 'ORDER_COMPLETED',
+    amount          decimal(10, 2)                        not null comment 'Settlement amount',
+    balance_after   decimal(10, 2)                        not null comment 'Merchant balance after settlement',
+    settled_at      datetime                              not null comment 'Settlement time',
+    created_at      datetime    default CURRENT_TIMESTAMP not null comment 'Creation time',
+    constraint uk_merchant_settlement_ledger_order_txn
+        unique (order_id, transaction_no),
+    constraint fk_merchant_settlement_ledger_merchant
+        foreign key (merchant_id) references merchant (id)
+)
+    comment 'Merchant settlement ledger' charset = utf8mb4;
+
+create index idx_merchant_settlement_ledger_merchant_time
+    on merchant_settlement_ledger (merchant_id, settled_at);
+
 create table point_account
 (
     id         bigint unsigned auto_increment comment 'Primary key'
@@ -994,6 +1032,7 @@ create table meal_order
     order_status             varchar(32)    default 'WAITING_PAY'     not null comment 'WAITING_PAY/PREPARING/COMPLETED/CANCELLED',
     pay_status               varchar(16)    default 'UNPAID'          not null comment 'UNPAID/PAID',
     pay_method               varchar(16)                              null comment 'MOCK',
+    transaction_no           varchar(64)    default ''                not null,
     take_no                  varchar(32)                              null comment 'Pickup code',
     paid_at                  datetime                                 null comment 'Pay time',
     completed_at             datetime                                 null comment 'Complete time',
@@ -1019,45 +1058,6 @@ create index idx_meal_order_merchant_status
 
 create index idx_meal_order_user_created_at
     on meal_order (user_id, created_at);
-
-create table merchant_settlement_account
-(
-    id                   bigint unsigned auto_increment comment 'Primary key'
-        primary key,
-    merchant_id          bigint unsigned                          not null comment 'Merchant ID',
-    available_balance    decimal(10, 2) default 0.00              not null comment 'Available settlement balance',
-    total_settled_amount decimal(10, 2) default 0.00              not null comment 'Lifetime settled order amount',
-    created_at           datetime       default CURRENT_TIMESTAMP not null comment 'Creation time',
-    updated_at           datetime       default CURRENT_TIMESTAMP not null on update CURRENT_TIMESTAMP comment 'Update time',
-    constraint uk_merchant_settlement_account_merchant
-        unique (merchant_id),
-    constraint fk_merchant_settlement_account_merchant
-        foreign key (merchant_id) references merchant (id)
-)
-    comment 'Merchant settlement balance account' charset = utf8mb4;
-
-create table merchant_settlement_ledger
-(
-    id              bigint unsigned auto_increment comment 'Primary key'
-        primary key,
-    merchant_id     bigint unsigned                          not null comment 'Merchant ID',
-    order_id        bigint unsigned                          not null comment 'Source meal order ID',
-    settlement_type varchar(32)    default 'ORDER_COMPLETED'  not null comment 'ORDER_COMPLETED',
-    amount          decimal(10, 2)                            not null comment 'Settlement amount',
-    balance_after   decimal(10, 2)                            not null comment 'Merchant balance after settlement',
-    settled_at      datetime                                  not null comment 'Settlement time',
-    created_at      datetime       default CURRENT_TIMESTAMP  not null comment 'Creation time',
-    constraint uk_merchant_settlement_ledger_order
-        unique (order_id),
-    constraint fk_merchant_settlement_ledger_merchant
-        foreign key (merchant_id) references merchant (id),
-    constraint fk_merchant_settlement_ledger_order
-        foreign key (order_id) references meal_order (id)
-)
-    comment 'Merchant settlement ledger' charset = utf8mb4;
-
-create index idx_merchant_settlement_ledger_merchant_time
-    on merchant_settlement_ledger (merchant_id, settled_at);
 
 create index idx_user_coupon_user_status
     on user_coupon (user_id, status, expire_at);
@@ -1088,3 +1088,4 @@ create table user_preference
 
 create index idx_user_preference_canteen_id
     on user_preference (default_canteen_id);
+

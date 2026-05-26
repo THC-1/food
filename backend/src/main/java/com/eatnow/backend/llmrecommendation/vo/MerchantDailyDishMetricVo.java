@@ -20,4 +20,6 @@ public class MerchantDailyDishMetricVo {
     private Integer todayFavoriteCount;
     private Integer todayWantEatCount;
     private Integer todayLotteryCount;
+    private Integer todayOrderCount;
+    private Integer todayPaidOrderCount;
 }

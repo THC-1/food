@@ -71,7 +71,7 @@ class MerchantDailyAnalysisServiceTest {
         assertThat(response.getAction()).isEqualTo(MerchantDailyAnalysisService.ACTION_ANALYZE);
         assertThat(response.getRecommendations()).isEmpty();
         assertThat(response.getFallbackUsed()).isTrue();
-        assertThat(response.getReply()).contains("\u4eca\u65e5\u6682\u65e0\u65b0\u589e\u4e92\u52a8\u6570\u636e");
+        assertThat(response.getReply()).contains("\u4eca\u65e5\u6682\u65e0\u65b0\u589e\u4e92\u52a8\u548c\u8ba2\u5355\u6570\u636e");
         verify(merchantMapper).selectMerchantDailyMetrics(eq(merchant.getId()), any(), any());
     }
 

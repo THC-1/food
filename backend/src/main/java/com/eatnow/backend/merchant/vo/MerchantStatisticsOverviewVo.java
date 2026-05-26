@@ -14,4 +14,6 @@ public class MerchantStatisticsOverviewVo {
     private BigDecimal averageScore;
     private Integer todayRecommendClickCount;
     private Integer pendingFeedbackCount;
+    private Integer todayOrderCount;
+    private BigDecimal todayPaidAmount;
 }

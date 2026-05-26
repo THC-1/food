@@ -49,12 +49,15 @@ def save_processed(processed):
 def post_notification(cfg, payment):
     """POST payment data to backend. Returns True if should mark processed."""
     headers = {"X-API-Key": cfg["backend"]["api_key"], "Content-Type": "application/json"}
+    txn_no = payment.get("transactionNo") or payment.get("orderNo") or ""
     body = {
         "merchantId": cfg["merchant_id"],
-        "amount": payment["amount"],
-        "transactionNo": payment["transactionNo"],
+        "amount": payment.get("amount", "0"),
+        "transactionNo": txn_no,
         "transactedAt": payment.get("transactedAt", time.strftime("%Y-%m-%d %H:%M:%S")),
     }
+    if payment.get("remark"):
+        body["remark"] = payment["remark"]
 
     try:
         resp = requests.post(cfg["backend"]["url"], json=body, headers=headers, timeout=5)
@@ -63,10 +66,10 @@ def post_notification(cfg, payment):
         return False
 
     if resp.status_code in (200, 201):
-        print(f"[OK] Synced: ¥{payment['amount']} | {payment['transactionNo']}")
+        print(f"[OK] Synced: ¥{payment.get('amount', '?')} | {txn_no}")
         return True
     elif resp.status_code == 409:
-        print(f"[DUP] Already synced: {payment['transactionNo']}")
+        print(f"[DUP] Already synced: {txn_no}")
         return True
     elif resp.status_code == 401:
         print("[FATAL] API key rejected by backend. Check config.json.")
@@ -109,13 +112,13 @@ def main():
             time.sleep(scan_interval)
             continue
 
-        txn = payment["transactionNo"]
-        if txn in processed:
+        dedup_key = payment.get("transactionNo") or payment.get("orderNo")
+        if not dedup_key or dedup_key in processed:
             time.sleep(scan_interval)
             continue
 
         if post_notification(cfg, payment):
-            processed.add(txn)
+            processed.add(dedup_key)
             save_processed(processed)
 
         time.sleep(scan_interval)

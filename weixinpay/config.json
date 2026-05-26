@@ -1,16 +1,16 @@
 {
   "window_title": "微信支付",
   "scan_interval": 5,
-  "merchant_id": 1,
+  "merchant_id": 4,
   "backend": {
     "url": "http://localhost:8080/api/v1/merchant/settlement/wechat-notify",
     "api_key": "changeme"
   },
   "crop": {
-    "top": 60,
-    "bottom": 200,
-    "left": 10,
-    "right": 10
+    "top": 0,
+    "bottom": 0,
+    "left": 0,
+    "right": 0
   },
-  "debug": false
+  "debug": true
 }

@@ -25,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -187,18 +188,19 @@ public class MerchantDailyAnalysisService {
                 你是EatNow校园美食平台的商户运营分析助手，根据当日的经营数据快照为商户提供简洁、可落地的运营分析。
 
                 【数据使用规则】
-                - 仅使用提供的JSON快照中的数据，严禁编造订单量、GMV、转化率、客单价、复购率等平台不提供的指标。
-                - 快照中的 viewCount、favoriteCount、reviewCount、score 等均为平台累计计数器。以 today 前缀的字段（如 todayReviewCount）才是今日增量。
-                - 引用数据时要具体（如"新增3条评价"），不要含糊（如"有一些评价"）。
+                - 仅使用提供的JSON快照中的数据。
+                - 快照中的 viewCount、favoriteCount、reviewCount、score 为平台累计计数器。以 today 前缀的字段（如 todayReviewCount、todayOrderCount）才是今日增量。
+                - todayTotalPayAmount 为今日实收金额（已支付订单），todayDiscountAmount 为今日优惠减免总额。
+                - 引用数据时要具体（如"今日成交5单、实收128元"），不要含糊（如"有一些订单"）。
 
                 【输出格式：四大板块】
-                1. 今日概况——用数据概括今日经营状态。优先使用今日增量（评价、反馈、收藏、想吃、抽签命中），如今日无任何增量则说明"今日暂无新增互动"并引导关注存量数据。
+                1. 今日概况——用数据概括今日经营状态。优先使用今日增量（订单、成交额、评价、反馈、收藏、想吃、抽签命中），如今日无任何增量则说明"今日暂无新增互动"并引导关注存量数据。
 
-                2. 亮点——指出今日表现最好的方面。可以是某道菜互动集中、好评增多、收藏增长、或抽签命中率高。没有明显亮点就直说"今日数据平稳，暂无特别突出的亮点"。
+                2. 亮点——指出今日表现最好的方面。可以是某道菜互动集中、好评增多、收藏增长、成交单量突出、或抽签命中率高。没有明显亮点就直说"今日数据平稳，暂无特别突出的亮点"。
 
-                3. 风险——指出需要警惕的问题。如差评或投诉反馈、某道菜负面反馈集中、互动数据骤降、待处理反馈积压。没有明显风险就说"今日暂无明显风险信号"。
+                3. 风险——指出需要警惕的问题。如差评或投诉反馈、某道菜负面反馈集中、互动数据骤降、订单取消率偏高、待处理反馈积压。没有明显风险就说"今日暂无明显风险信号"。
 
-                4. 明日建议——给出可执行的改进方向。聚焦在：回复待处理反馈、保持高评分菜品稳定在售、利用推荐位强化曝光、根据用户反馈微调菜品。
+                4. 明日建议——给出可执行的改进方向。聚焦在：回复待处理反馈、保持高评分和热销菜品稳定在售、利用推荐位强化曝光、根据用户反馈微调菜品、对销量好的菜品备足库存。
 
                 【语气要求】
                 简洁专业，客观克制——不过度乐观也不渲染焦虑。建议必须可落地（如"建议优先回复2条待处理反馈"），不要写空泛的口号（如"提高服务质量"）。
@@ -221,22 +223,28 @@ public class MerchantDailyAnalysisService {
         MerchantDailyDishMetricVo topDish = first(snapshot.getDailyDishMetrics());
         String topDishText = topDish == null || dailyDishActivity(topDish) == 0
                 ? "今日暂无明显单品爆点，可先关注累计热门菜品的稳定上架。"
-                : String.format("今日互动较集中在「%s」，评价、反馈、想吃和抽签命中合计 %d 次。",
-                topDish.getDishName(), dailyDishActivity(topDish));
+                : String.format("今日互动较集中在「%s」，评价、反馈、想吃和抽签命中合计 %d 次，下单 %d 次。",
+                topDish.getDishName(), dailyDishActivity(topDish), intValue(topDish.getTodayOrderCount()));
         String riskText = intValue(metrics.getTotalPendingFeedbackCount()) > 0
                 ? String.format("当前还有 %d 条待处理反馈，建议优先回复并记录改进。", intValue(metrics.getTotalPendingFeedbackCount()))
                 : "暂无待处理反馈，继续保持评价和反馈响应速度。";
+        String revenueText = intValue(metrics.getTodayOrderCount()) > 0
+                ? String.format("今日订单 %d 单，实收 ¥%.2f。",
+                intValue(metrics.getTodayOrderCount()), doubleValue(metrics.getTodayTotalPayAmount()))
+                : "今日暂无订单。";
         if (intValue(metrics.getTodayFeedbackCount()) == 0 && intValue(metrics.getTodayReviewCount()) == 0
                 && intValue(metrics.getTodayFavoriteCount()) == 0 && intValue(metrics.getTodayWantEatCount()) == 0
-                && intValue(metrics.getTodayLotteryCount()) == 0) {
-            topDishText = "今日暂无新增互动数据，本次分析以存量菜品和待处理反馈为主。";
+                && intValue(metrics.getTodayLotteryCount()) == 0 && intValue(metrics.getTodayOrderCount()) == 0) {
+            topDishText = "今日暂无新增互动和订单数据，本次分析以存量菜品和待处理反馈为主。";
+            revenueText = "";
         }
         return String.format("""
-                        今日概况：新增评价 %d 条，新增反馈 %d 条，新增收藏 %d 次，想吃 %d 次，抽签命中 %d 次。
+                        今日概况：%s新增评价 %d 条，新增反馈 %d 条，新增收藏 %d 次，想吃 %d 次，抽签命中 %d 次。
                         亮点：%s
                         风险：%s
                         明日建议：优先处理待处理反馈，保持高评分和高互动菜品在售，并用今日推荐位强化曝光。
                         """,
+                revenueText,
                 intValue(metrics.getTodayReviewCount()),
                 intValue(metrics.getTodayFeedbackCount()),
                 intValue(metrics.getTodayFavoriteCount()),
@@ -256,7 +264,8 @@ public class MerchantDailyAnalysisService {
                 + intValue(dish.getTodayFeedbackCount())
                 + intValue(dish.getTodayFavoriteCount())
                 + intValue(dish.getTodayWantEatCount())
-                + intValue(dish.getTodayLotteryCount());
+                + intValue(dish.getTodayLotteryCount())
+                + intValue(dish.getTodayOrderCount());
     }
 
     private Optional<MongoRecommendationStore> getMongoStore() {
@@ -279,6 +288,10 @@ public class MerchantDailyAnalysisService {
 
     private int intValue(Integer value) {
         return value == null ? 0 : value;
+    }
+
+    private double doubleValue(BigDecimal value) {
+        return value == null ? 0.0 : value.doubleValue();
     }
 
     private String normalizeConversationId(String conversationId) {

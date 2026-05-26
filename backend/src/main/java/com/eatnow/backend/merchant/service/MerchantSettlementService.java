@@ -14,6 +14,7 @@ import com.eatnow.backend.merchant.mapper.MerchantSettlementLedgerMapper;
 import com.eatnow.backend.merchant.vo.SettlementAccountVo;
 import com.eatnow.backend.merchant.vo.SettlementLedgerVo;
 import com.eatnow.backend.order.entity.MealOrder;
+import com.eatnow.backend.order.mapper.OrderMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -22,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
@@ -30,10 +32,17 @@ public class MerchantSettlementService {
     private static final String APPLY_APPROVED = "APPROVED";
     private static final String STATUS_DISABLED = "DISABLED";
     private static final String SETTLEMENT_TYPE_ORDER_COMPLETED = "ORDER_COMPLETED";
+    private static final String ORDER_STATUS_WAITING_PAY = "WAITING_PAY";
+    private static final String ORDER_STATUS_PREPARING = "PREPARING";
+    private static final String PAY_STATUS_UNPAID = "UNPAID";
+    private static final String PAY_STATUS_PAID = "PAID";
+    private static final String PAY_METHOD_WECHAT = "WECHAT";
+    private static final Pattern ORDER_NO_PATTERN = Pattern.compile("EN\\d{18,}");
 
     private final MerchantSettlementAccountMapper accountMapper;
     private final MerchantSettlementLedgerMapper ledgerMapper;
     private final MerchantMapper merchantMapper;
+    private final OrderMapper orderMapper;
 
     @Transactional
     public void settleCompletedOrder(MealOrder order) {
@@ -105,7 +114,8 @@ public class MerchantSettlementService {
 
     @Transactional
     public void processWechatNotification(Long merchantId, BigDecimal amount,
-                                           String transactionNo, LocalDateTime transactedAt) {
+                                           String transactionNo, LocalDateTime transactedAt,
+                                           String remark) {
         MerchantSettlementLedger existing = ledgerMapper.selectOne(
                 new LambdaQueryWrapper<MerchantSettlementLedger>()
                         .eq(MerchantSettlementLedger::getTransactionNo, transactionNo));
@@ -113,9 +123,42 @@ public class MerchantSettlementService {
             throw new BusinessException(HttpStatus.CONFLICT, "Transaction already processed");
         }
 
+        MealOrder matchedOrder = matchOrderByRemark(merchantId, remark);
+
+        if (matchedOrder != null) {
+            orderMapper.update(null,
+                    new LambdaUpdateWrapper<MealOrder>()
+                            .eq(MealOrder::getId, matchedOrder.getId())
+                            .eq(MealOrder::getOrderStatus, ORDER_STATUS_WAITING_PAY)
+                            .eq(MealOrder::getPayStatus, PAY_STATUS_UNPAID)
+                            .set(MealOrder::getPayStatus, PAY_STATUS_PAID)
+                            .set(MealOrder::getPayMethod, PAY_METHOD_WECHAT)
+                            .set(MealOrder::getTransactionNo, transactionNo)
+                            .set(MealOrder::getOrderStatus, ORDER_STATUS_PREPARING)
+                            .set(MealOrder::getPaidAt, transactedAt)
+            );
+
+            MerchantSettlementLedger ledger = new MerchantSettlementLedger();
+            ledger.setMerchantId(merchantId);
+            ledger.setOrderId(matchedOrder.getId());
+            ledger.setTransactionNo(transactionNo);
+            ledger.setSettlementType("WECHAT_NOTIFY");
+            ledger.setAmount(matchedOrder.getPayAmount());
+            ledger.setBalanceAfter(BigDecimal.ZERO);
+            ledger.setSettledAt(transactedAt);
+            ledger.setCreatedAt(LocalDateTime.now());
+            ledgerMapper.insert(ledger);
+            return;
+        }
+
+        BigDecimal effectiveAmount = amount != null ? amount : BigDecimal.ZERO;
+        if (effectiveAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            return;
+        }
+
         ensureAccount(merchantId);
 
-        String amountStr = amount.toPlainString();
+        String amountStr = effectiveAmount.toPlainString();
         accountMapper.update(
                 null,
                 new LambdaUpdateWrapper<MerchantSettlementAccount>()
@@ -135,11 +178,33 @@ public class MerchantSettlementService {
         ledger.setOrderId(0L);
         ledger.setTransactionNo(transactionNo);
         ledger.setSettlementType("WECHAT_NOTIFY");
-        ledger.setAmount(amount);
+        ledger.setAmount(effectiveAmount);
         ledger.setBalanceAfter(account.getAvailableBalance());
         ledger.setSettledAt(transactedAt);
         ledger.setCreatedAt(LocalDateTime.now());
         ledgerMapper.insert(ledger);
+    }
+
+    private MealOrder matchOrderByRemark(Long merchantId, String remark) {
+        if (remark == null || remark.isBlank()) {
+            return null;
+        }
+        java.util.regex.Matcher matcher = ORDER_NO_PATTERN.matcher(remark);
+        while (matcher.find()) {
+            String orderNo = matcher.group();
+            MealOrder order = orderMapper.selectOne(
+                    new LambdaQueryWrapper<MealOrder>()
+                            .eq(MealOrder::getOrderNo, orderNo)
+                            .eq(MealOrder::getMerchantId, merchantId)
+                            .eq(MealOrder::getOrderStatus, ORDER_STATUS_WAITING_PAY)
+                            .eq(MealOrder::getPayStatus, PAY_STATUS_UNPAID)
+                            .last("LIMIT 1")
+            );
+            if (order != null) {
+                return order;
+            }
+        }
+        return null;
     }
 
     private Long getCurrentMerchantId() {

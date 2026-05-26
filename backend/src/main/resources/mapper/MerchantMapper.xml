@@ -111,7 +111,9 @@
             COALESCE(dish_stats.reviewCount, 0) AS reviewCount,
             m.average_score AS averageScore,
             COALESCE(recommend_stats.todayRecommendClickCount, 0) AS todayRecommendClickCount,
-            COALESCE(feedback_stats.pendingFeedbackCount, 0) AS pendingFeedbackCount
+            COALESCE(feedback_stats.pendingFeedbackCount, 0) AS pendingFeedbackCount,
+            COALESCE(order_stats.todayOrderCount, 0) AS todayOrderCount,
+            COALESCE(order_stats.todayPaidAmount, 0) AS todayPaidAmount
         FROM merchant m
         LEFT JOIN (
             SELECT
@@ -144,6 +146,17 @@
               AND status = 'PENDING'
             GROUP BY merchant_id
         ) feedback_stats ON feedback_stats.merchant_id = m.id
+        LEFT JOIN (
+            SELECT
+                merchant_id,
+                COUNT(1) AS todayOrderCount,
+                SUM(CASE WHEN pay_status = 'PAID' THEN pay_amount ELSE 0 END) AS todayPaidAmount
+            FROM meal_order
+            WHERE merchant_id = #{merchantId}
+              AND created_at &gt;= CURDATE()
+              AND created_at &lt; DATE_ADD(CURDATE(), INTERVAL 1 DAY)
+            GROUP BY merchant_id
+        ) order_stats ON order_stats.merchant_id = m.id
         WHERE m.id = #{merchantId}
         LIMIT 1
     </select>
@@ -303,7 +316,54 @@
                   AND mr.status = 'ACTIVE'
                   AND mr.start_time &lt; DATE_ADD(CURDATE(), INTERVAL 1 DAY)
                   AND mr.end_time &gt;= CURDATE()
-            ) AS todayRecommendClickCount
+            ) AS todayRecommendClickCount,
+            (
+                SELECT COUNT(1)
+                FROM meal_order mo
+                WHERE mo.merchant_id = #{merchantId}
+                  AND mo.created_at &gt;= #{startTime}
+                  AND mo.created_at &lt; #{endTime}
+            ) AS todayOrderCount,
+            (
+                SELECT COUNT(1)
+                FROM meal_order mo
+                WHERE mo.merchant_id = #{merchantId}
+                  AND mo.pay_status = 'PAID'
+                  AND mo.paid_at &gt;= #{startTime}
+                  AND mo.paid_at &lt; #{endTime}
+            ) AS todayPaidOrderCount,
+            (
+                SELECT COUNT(1)
+                FROM meal_order mo
+                WHERE mo.merchant_id = #{merchantId}
+                  AND mo.order_status = 'COMPLETED'
+                  AND mo.completed_at &gt;= #{startTime}
+                  AND mo.completed_at &lt; #{endTime}
+            ) AS todayCompletedOrderCount,
+            (
+                SELECT COUNT(1)
+                FROM meal_order mo
+                WHERE mo.merchant_id = #{merchantId}
+                  AND mo.order_status = 'CANCELLED'
+                  AND mo.updated_at &gt;= #{startTime}
+                  AND mo.updated_at &lt; #{endTime}
+            ) AS todayCancelledOrderCount,
+            (
+                SELECT COALESCE(SUM(mo.pay_amount), 0)
+                FROM meal_order mo
+                WHERE mo.merchant_id = #{merchantId}
+                  AND mo.pay_status = 'PAID'
+                  AND mo.paid_at &gt;= #{startTime}
+                  AND mo.paid_at &lt; #{endTime}
+            ) AS todayTotalPayAmount,
+            (
+                SELECT COALESCE(SUM(mo.discount_amount), 0)
+                FROM meal_order mo
+                WHERE mo.merchant_id = #{merchantId}
+                  AND mo.pay_status = 'PAID'
+                  AND mo.paid_at &gt;= #{startTime}
+                  AND mo.paid_at &lt; #{endTime}
+            ) AS todayDiscountAmount
     </select>
 
     <select id="selectMerchantDailyDishMetrics" resultType="com.eatnow.backend.llmrecommendation.vo.MerchantDailyDishMetricVo">
@@ -353,7 +413,22 @@
                   AND lr.source_type = 'DISH'
                   AND lr.created_at &gt;= #{startTime}
                   AND lr.created_at &lt; #{endTime}
-            ) AS todayLotteryCount
+            ) AS todayLotteryCount,
+            (
+                SELECT COUNT(1)
+                FROM meal_order mo
+                WHERE mo.dish_id = d.id
+                  AND mo.created_at &gt;= #{startTime}
+                  AND mo.created_at &lt; #{endTime}
+            ) AS todayOrderCount,
+            (
+                SELECT COUNT(1)
+                FROM meal_order mo
+                WHERE mo.dish_id = d.id
+                  AND mo.pay_status = 'PAID'
+                  AND mo.paid_at &gt;= #{startTime}
+                  AND mo.paid_at &lt; #{endTime}
+            ) AS todayPaidOrderCount
         FROM dish d
         WHERE d.merchant_id = #{merchantId}
         ORDER BY (todayFavoriteCount * 3 + todayReviewCount * 2 + todayFeedbackCount + todayWantEatCount + todayLotteryCount) DESC,

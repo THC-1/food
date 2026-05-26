@@ -44,7 +44,8 @@ public class SecurityConfig {
                                 "/api/v1/auth/android/login",
                                 "/api/v1/auth/android/register",
                                 "/api/v1/auth/admin-login",
-                                "/api/v1/auth/refresh"
+                                "/api/v1/auth/refresh",
+                                "/api/v1/merchant/settlement/wechat-notify"
                         ).permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers(

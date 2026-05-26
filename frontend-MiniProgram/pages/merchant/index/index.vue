@@ -132,9 +132,14 @@ export default {
     formattedBalance() {
       return Number(this.settlementAccount.availableBalance || 0).toFixed(2)
     },
+    todayRevenue() {
+      return Number(this.overview.todayPaidAmount || 0).toFixed(2)
+    },
     metrics() {
       return [
         { label: '菜品', value: this.overview.dishCount || 0 },
+        { label: '今日订单', value: this.overview.todayOrderCount || 0 },
+        { label: '今日收入', value: '¥' + this.todayRevenue },
         { label: '浏览', value: this.shortNumber(this.overview.viewCount) },
         { label: '收藏', value: this.shortNumber(this.overview.favoriteCount) },
         { label: '评价', value: this.shortNumber(this.overview.reviewCount) }

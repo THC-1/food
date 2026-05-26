@@ -33,6 +33,7 @@ public class MealOrder {
     private String orderStatus;
     private String payStatus;
     private String payMethod;
+    private String transactionNo;
     private String takeNo;
     private LocalDateTime paidAt;
     private LocalDateTime completedAt;

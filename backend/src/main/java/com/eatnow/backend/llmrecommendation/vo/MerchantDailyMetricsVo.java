@@ -22,4 +22,10 @@ public class MerchantDailyMetricsVo {
     private Integer todayAcceptedLotteryCount;
     private Integer activeRecommendationCount;
     private Integer todayRecommendClickCount;
+    private Integer todayOrderCount;
+    private Integer todayPaidOrderCount;
+    private Integer todayCompletedOrderCount;
+    private Integer todayCancelledOrderCount;
+    private BigDecimal todayTotalPayAmount;
+    private BigDecimal todayDiscountAmount;
 }

@@ -32,21 +32,22 @@
           <text>-￥{{ money(preview.discountAmount) }}</text>
         </view>
         <view class="price-row total">
-          <text>模拟支付</text>
+          <text>实付</text>
           <text>￥{{ money(preview.payAmount) }}</text>
         </view>
       </view>
 
-      <view v-if="!paidOrder" class="action-group">
-        <button class="primary-btn pay-btn" :loading="submitting" :disabled="submitting || cancelling" @tap="submitOrder">提交订单并模拟支付</button>
+      <view v-if="!submittedOrder" class="action-group">
+        <button class="primary-btn pay-btn" :loading="submitting" :disabled="submitting || cancelling" @tap="submitOrder">提交订单</button>
         <button class="ghost-btn cancel-pay-btn" :loading="cancelling" :disabled="submitting || cancelling" @tap="cancelPayment">取消支付</button>
       </view>
     </view>
 
-    <view v-if="paidOrder" class="success-card">
-      <text class="success-title">支付成功</text>
-      <text class="success-sub">取餐码：{{ paidOrder.takeNo }}</text>
-      <text class="success-sub">{{ paidOrder.merchantName }} 正在备餐中</text>
+    <view v-if="submittedOrder" class="success-card">
+      <text class="success-title">订单已提交</text>
+      <text class="success-sub">订单号：{{ submittedOrder.orderNo }}</text>
+      <text class="success-sub">请微信转账 ￥{{ money(submittedOrder.payAmount) }} 到商家，备注订单号</text>
+      <text class="success-sub">付款后商家自动确认，请耐心等待</text>
     </view>
 
     <view v-if="showCouponSheet" class="sheet-overlay" @tap="closeCouponSheet">
@@ -111,7 +112,7 @@
 </template>
 
 <script>
-import { cancelOrder, createOrder, fetchCoupons, mockPayOrder, previewOrder } from '../../services/student.js'
+import { cancelOrder, createOrder, fetchCoupons, previewOrder } from '../../services/student.js'
 import { hasToken } from '../../utils/request.js'
 
 export default {
@@ -130,7 +131,7 @@ export default {
       submitting: false,
       cancelling: false,
       createdOrder: null,
-      paidOrder: null
+      submittedOrder: null
     }
   },
   computed: {
@@ -244,9 +245,8 @@ export default {
       if (!this.requireLogin() || this.submitting) return
       this.submitting = true
       try {
-        const order = await this.ensureOrderCreated()
-        this.paidOrder = await mockPayOrder(order.id)
-        uni.showToast({ title: '模拟支付成功', icon: 'success' })
+        this.submittedOrder = await this.ensureOrderCreated()
+        uni.showToast({ title: '订单已提交', icon: 'success' })
       } catch (error) {
         uni.showToast({ title: error.message || '支付失败', icon: 'none' })
       } finally {

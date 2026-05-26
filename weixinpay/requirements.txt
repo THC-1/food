@@ -1,5 +1,5 @@
 pywin32>=306
 opencv-python>=4.8.0
-paddlepaddle
-paddleocr
+easyocr
+torch
 requests

@@ -58,7 +58,8 @@ public class MerchantSettlementController {
                 request.getMerchantId(),
                 request.getAmount(),
                 request.getTransactionNo(),
-                request.getTransactedAt());
+                request.getTransactedAt(),
+                request.getRemark());
         return ApiResponse.success();
     }
 }

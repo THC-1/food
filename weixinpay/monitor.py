@@ -5,20 +5,19 @@ from datetime import datetime
 
 import cv2
 import numpy as np
-from paddleocr import PaddleOCR
+import easyocr
 import win32gui
 import win32ui
 import win32con
 
 
-# Lazy-init OCR to avoid loading model before needed
 _ocr = None
 
 
 def _get_ocr():
     global _ocr
     if _ocr is None:
-        _ocr = PaddleOCR(lang="ch", use_angle_cls=False, show_log=False)
+        _ocr = easyocr.Reader(["ch_sim", "en"], gpu=False)
     return _ocr
 
 
@@ -50,11 +49,9 @@ def capture_window(hwnd, crop, debug=False):
     bitmap.CreateCompatibleBitmap(mfc_dc, w, h)
     save_dc.SelectObject(bitmap)
 
-    # Use PrintWindow for reliable capture (works on off-screen/minimized windows too)
     try:
         win32gui.PrintWindow(hwnd, save_dc.GetSafeHdc(), 2)
     except Exception:
-        # Fallback to BitBlt
         save_dc.BitBlt((0, 0), (w, h), mfc_dc, (0, 0), win32con.SRCCOPY)
 
     bmp_info = bitmap.GetInfo()
@@ -63,17 +60,14 @@ def capture_window(hwnd, crop, debug=False):
         bmp_info["bmHeight"], bmp_info["bmWidth"], 4
     )
 
-    # Cleanup GDI
     win32gui.DeleteObject(bitmap.GetHandle())
     save_dc.DeleteDC()
     mfc_dc.DeleteDC()
     win32gui.ReleaseDC(hwnd, hwnd_dc)
 
-    # Crop
     ct, cb, cl, cr = crop["top"], crop["bottom"], crop["left"], crop["right"]
     img = img[ct : img.shape[0] - cb, cl : img.shape[1] - cr]
 
-    # Convert BGRA -> BGR -> Grayscale
     img = cv2.cvtColor(img, cv2.COLOR_BGRA2GRAY)
 
     if debug:
@@ -82,45 +76,34 @@ def capture_window(hwnd, crop, debug=False):
         cv2.imwrite(path, img)
         return path
 
-    # Save to temp for PaddleOCR
     path = "debug/_latest.png"
     os.makedirs("debug", exist_ok=True)
     cv2.imwrite(path, img)
     return path
 
 
+ORDER_NO_RE = re.compile(r"EN\d{18,}")
+AMOUNT_RE = re.compile(r"[¥￥半]?\s*(\d+\.?\d*)")
+
+
 def parse_payment(text_lines):
-    """Extract {amount, transactionNo, transactedAt} from OCR text lines.
-    Returns dict with found fields or None if required fields missing.
+    """Extract {amount, transactionNo, transactedAt, remark, orderNo} from OCR text lines.
+    Returns dict with found fields or None if nothing useful found.
     """
     result = {}
 
-    for i, line in enumerate(text_lines):
-        text = line[1][0] if isinstance(line, list) else line
+    for i, (text, _) in enumerate(text_lines):
 
-        # Amount: "收款金额" keyword, extract number from same or next line
-        if "收款金额" in text or ("收款" in text and "金额" in text):
-            m = re.search(r"[¥￥]?(\d+\.?\d*)", text)
-            if m:
-                result["amount"] = m.group(1)
-            elif i + 1 < len(text_lines):
-                next_text = text_lines[i + 1][1][0] if isinstance(text_lines[i + 1], list) else text_lines[i + 1]
-                m = re.search(r"[¥￥]?(\d+\.?\d*)", next_text)
-                if m:
-                    result["amount"] = m.group(1)
-
-        # Transaction number: "转账单号"
         if "转账单号" in text or "单号" in text:
             m = re.search(r"(\d{20,})", text)
             if m:
                 result["transactionNo"] = m.group(1)
             elif i + 1 < len(text_lines):
-                next_text = text_lines[i + 1][1][0] if isinstance(text_lines[i + 1], list) else text_lines[i + 1]
+                next_text = text_lines[i + 1][0]
                 m = re.search(r"(\d{20,})", next_text)
                 if m:
                     result["transactionNo"] = m.group(1)
 
-        # Transaction time: "收款时间"
         if "收款时间" in text or "交易时间" in text:
             m = re.search(
                 r"(\d{4}[-/]\d{1,2}[-/]\d{1,2}\s*\d{1,2}:\d{2}(:\d{2})?)", text
@@ -128,7 +111,40 @@ def parse_payment(text_lines):
             if m:
                 result["transactedAt"] = m.group(1).replace("/", "-")
 
-    if "amount" not in result or "transactionNo" not in result:
+        if "备注" in text:
+            m = re.search(r"(?:付款方)?备注[:：]?\s*(.+)", text)
+            if m and m.group(1).strip():
+                result["remark"] = m.group(1).strip()
+            elif i + 1 < len(text_lines):
+                next_text = text_lines[i + 1][0]
+                if next_text and not next_text.startswith("收款"):
+                    result["remark"] = next_text.strip()
+
+        if "收款到账通知" in text:
+            for j in range(i + 1, min(i + 3, len(text_lines))):
+                candidate = text_lines[j][0]
+                m = AMOUNT_RE.search(candidate)
+                if m and m.group(1):
+                    result["amount"] = m.group(1)
+                    break
+
+        if "收款金额" in text or ("收款" in text and "金额" in text and "到账通知" not in text):
+            m = AMOUNT_RE.search(text)
+            if m and m.group(1):
+                if "amount" not in result:
+                    result["amount"] = m.group(1)
+            elif i + 1 < len(text_lines) and "amount" not in result:
+                next_text = text_lines[i + 1][0]
+                m = AMOUNT_RE.search(next_text)
+                if m and m.group(1):
+                    result["amount"] = m.group(1)
+
+    if "remark" in result:
+        m = ORDER_NO_RE.search(result["remark"])
+        if m:
+            result["orderNo"] = m.group()
+
+    if "amount" not in result and "orderNo" not in result:
         return None
     return result
 
@@ -141,30 +157,20 @@ def scan(hwnd, crop, debug=False):
 
     ocr = _get_ocr()
     try:
-        ocr_result = ocr.ocr(path)
-    except Exception:
+        result = ocr.readtext(path)
+    except Exception as e:
+        print(f"[ERROR] OCR failed: {e}")
         return None
 
-    if ocr_result is None or len(ocr_result) == 0 or ocr_result[0] is None:
+    if not result:
         return None
 
-    # Flatten text lines
-    text_lines = []
-    for block in ocr_result:
-        if block is None:
-            continue
-        for line in block:
-            if line is not None:
-                text_lines.append(line)
+    # EasyOCR returns [(bbox, text, confidence), ...]
+    text_lines = [(text, conf) for _, text, conf in result]
 
-    if not text_lines:
-        return None
-
-    # Debug: print all recognized text
     if debug:
         print("[OCR text lines]:")
-        for line in text_lines:
-            text = line[1][0] if isinstance(line, list) else line
-            print(f"  {text}")
+        for text, conf in text_lines:
+            print(f"  {text} ({conf:.2f})")
 
     return parse_payment(text_lines)
