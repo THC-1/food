@@ -1020,6 +1020,45 @@ create index idx_meal_order_merchant_status
 create index idx_meal_order_user_created_at
     on meal_order (user_id, created_at);
 
+create table merchant_settlement_account
+(
+    id                   bigint unsigned auto_increment comment 'Primary key'
+        primary key,
+    merchant_id          bigint unsigned                          not null comment 'Merchant ID',
+    available_balance    decimal(10, 2) default 0.00              not null comment 'Available settlement balance',
+    total_settled_amount decimal(10, 2) default 0.00              not null comment 'Lifetime settled order amount',
+    created_at           datetime       default CURRENT_TIMESTAMP not null comment 'Creation time',
+    updated_at           datetime       default CURRENT_TIMESTAMP not null on update CURRENT_TIMESTAMP comment 'Update time',
+    constraint uk_merchant_settlement_account_merchant
+        unique (merchant_id),
+    constraint fk_merchant_settlement_account_merchant
+        foreign key (merchant_id) references merchant (id)
+)
+    comment 'Merchant settlement balance account' charset = utf8mb4;
+
+create table merchant_settlement_ledger
+(
+    id              bigint unsigned auto_increment comment 'Primary key'
+        primary key,
+    merchant_id     bigint unsigned                          not null comment 'Merchant ID',
+    order_id        bigint unsigned                          not null comment 'Source meal order ID',
+    settlement_type varchar(32)    default 'ORDER_COMPLETED'  not null comment 'ORDER_COMPLETED',
+    amount          decimal(10, 2)                            not null comment 'Settlement amount',
+    balance_after   decimal(10, 2)                            not null comment 'Merchant balance after settlement',
+    settled_at      datetime                                  not null comment 'Settlement time',
+    created_at      datetime       default CURRENT_TIMESTAMP  not null comment 'Creation time',
+    constraint uk_merchant_settlement_ledger_order
+        unique (order_id),
+    constraint fk_merchant_settlement_ledger_merchant
+        foreign key (merchant_id) references merchant (id),
+    constraint fk_merchant_settlement_ledger_order
+        foreign key (order_id) references meal_order (id)
+)
+    comment 'Merchant settlement ledger' charset = utf8mb4;
+
+create index idx_merchant_settlement_ledger_merchant_time
+    on merchant_settlement_ledger (merchant_id, settled_at);
+
 create index idx_user_coupon_user_status
     on user_coupon (user_id, status, expire_at);
 

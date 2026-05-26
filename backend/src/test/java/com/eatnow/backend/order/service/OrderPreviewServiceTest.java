@@ -2,6 +2,7 @@ package com.eatnow.backend.order.service;
 
 import com.eatnow.backend.auth.security.AuthenticatedUser;
 import com.eatnow.backend.coupon.mapper.UserCouponMapper;
+import com.eatnow.backend.merchant.service.MerchantSettlementService;
 import com.eatnow.backend.order.dto.OrderPreviewRequest;
 import com.eatnow.backend.order.mapper.OrderMapper;
 import com.eatnow.backend.order.vo.DishOrderSnapshotVo;
@@ -22,7 +23,13 @@ class OrderPreviewServiceTest {
 
     private final OrderMapper orderMapper = mock(OrderMapper.class);
     private final UserCouponMapper userCouponMapper = mock(UserCouponMapper.class);
-    private final OrderService orderService = new OrderService(orderMapper, userCouponMapper, new OrderPriceCalculator());
+    private final MerchantSettlementService merchantSettlementService = mock(MerchantSettlementService.class);
+    private final OrderService orderService = new OrderService(
+            orderMapper,
+            userCouponMapper,
+            new OrderPriceCalculator(),
+            merchantSettlementService
+    );
 
     @AfterEach
     void clearSecurityContext() {

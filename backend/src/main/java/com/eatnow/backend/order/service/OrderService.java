@@ -7,6 +7,7 @@ import com.eatnow.backend.common.result.PageResult;
 import com.eatnow.backend.common.utils.SecurityUtils;
 import com.eatnow.backend.coupon.entity.UserCoupon;
 import com.eatnow.backend.coupon.mapper.UserCouponMapper;
+import com.eatnow.backend.merchant.service.MerchantSettlementService;
 import com.eatnow.backend.order.dto.OrderCreateRequest;
 import com.eatnow.backend.order.dto.OrderPreviewRequest;
 import com.eatnow.backend.order.entity.MealOrder;
@@ -40,6 +41,7 @@ public class OrderService {
     private final OrderMapper orderMapper;
     private final UserCouponMapper userCouponMapper;
     private final OrderPriceCalculator priceCalculator;
+    private final MerchantSettlementService merchantSettlementService;
 
     public OrderPricePreviewVo preview(OrderPreviewRequest request) {
         Long userId = SecurityUtils.getCurrentUserId();
@@ -145,7 +147,7 @@ public class OrderService {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "only preparing orders can be completed");
         }
 
-        orderMapper.update(
+        int updated = orderMapper.update(
                 null,
                 new LambdaUpdateWrapper<MealOrder>()
                         .eq(MealOrder::getId, id)
@@ -155,6 +157,9 @@ public class OrderService {
                         .set(MealOrder::getOrderStatus, ORDER_STATUS_COMPLETED)
                         .set(MealOrder::getCompletedAt, LocalDateTime.now())
         );
+        if (updated == 1) {
+            merchantSettlementService.settleCompletedOrder(order);
+        }
         return getOwnedOrder(id, userId);
     }
 
