@@ -6,6 +6,8 @@ import com.eatnow.backend.merchant.entity.MerchantSettlementAccount;
 import com.eatnow.backend.merchant.entity.MerchantSettlementLedger;
 import com.eatnow.backend.merchant.mapper.MerchantSettlementAccountMapper;
 import com.eatnow.backend.merchant.mapper.MerchantSettlementLedgerMapper;
+import com.eatnow.backend.merchant.vo.SettlementAccountVo;
+import com.eatnow.backend.merchant.vo.SettlementLedgerVo;
 import com.eatnow.backend.order.entity.MealOrder;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -13,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -56,6 +59,37 @@ public class MerchantSettlementService {
         ledger.setBalanceAfter(account.getAvailableBalance());
         ledger.setSettledAt(LocalDateTime.now());
         ledgerMapper.insert(ledger);
+    }
+
+    public SettlementAccountVo getAccount(Long merchantId) {
+        MerchantSettlementAccount account = accountMapper.selectOne(
+                new LambdaQueryWrapper<MerchantSettlementAccount>()
+                        .eq(MerchantSettlementAccount::getMerchantId, merchantId)
+                        .last("LIMIT 1")
+        );
+        if (account == null) {
+            SettlementAccountVo vo = new SettlementAccountVo();
+            vo.setAvailableBalance(BigDecimal.ZERO);
+            vo.setTotalSettledAmount(BigDecimal.ZERO);
+            return vo;
+        }
+        SettlementAccountVo vo = new SettlementAccountVo();
+        vo.setAvailableBalance(account.getAvailableBalance());
+        vo.setTotalSettledAmount(account.getTotalSettledAmount());
+        return vo;
+    }
+
+    public List<SettlementLedgerVo> getLedger(Long merchantId, int page, int size) {
+        if (page < 1) {
+            page = 1;
+        }
+        if (size < 1) {
+            size = 1;
+        } else if (size > 50) {
+            size = 50;
+        }
+        long offset = (long) (page - 1) * size;
+        return ledgerMapper.selectLedgerPage(merchantId, offset, size);
     }
 
     private void ensureAccount(Long merchantId) {

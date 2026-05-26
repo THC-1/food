@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.eatnow.backend.merchant.mapper.MerchantSettlementLedgerMapper">
+
+    <select id="selectLedgerPage" resultType="com.eatnow.backend.merchant.vo.SettlementLedgerVo">
+        SELECT
+            msl.amount AS settlementAmount,
+            msl.balance_after AS balanceAfter,
+            msl.settled_at AS settledAt,
+            mo.order_no AS orderNo,
+            mo.dish_name AS dishName,
+            mo.pay_amount AS payAmount
+        FROM merchant_settlement_ledger msl
+        INNER JOIN meal_order mo ON mo.id = msl.order_id
+        WHERE msl.merchant_id = #{merchantId}
+        ORDER BY msl.settled_at DESC, msl.id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+</mapper>
