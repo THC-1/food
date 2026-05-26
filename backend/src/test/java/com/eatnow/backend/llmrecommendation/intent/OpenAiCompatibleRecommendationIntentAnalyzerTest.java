@@ -34,7 +34,7 @@ class OpenAiCompatibleRecommendationIntentAnalyzerTest {
                       "choices": [
                         {
                           "message": {
-                            "content": "{\\"minPrice\\":8,\\"maxPrice\\":18,\\"dietaryExclusions\\":[\\"\\u725b\\u8089\\"],\\"tasteHints\\":[\\"\\u6e05\\u6de1\\",\\"\\u70ed\\u6c64\\"],\\"spiceConstraint\\":\\"NOT_TOO_SPICY\\",\\"semanticQueryText\\":\\"\\u6e05\\u6de1 \\u70ed\\u6c64 \\u6613\\u6d88\\u5316\\"}"
+                            "content": "{\\"minPrice\\":8,\\"maxPrice\\":18,\\"dietaryExclusions\\":[\\"\\u725b\\u8089\\"],\\"tasteHints\\":[\\"\\u6e05\\u6de1\\",\\"\\u70ed\\u6c64\\"],\\"foodTerms\\":[\\"\\u9e21\\u86cb\\u7fb9\\"],\\"spiceConstraint\\":\\"NOT_TOO_SPICY\\",\\"semanticQueryText\\":\\"\\u6e05\\u6de1 \\u70ed\\u6c64 \\u6613\\u6d88\\u5316\\"}"
                           }
                         }
                       ]
@@ -68,6 +68,7 @@ class OpenAiCompatibleRecommendationIntentAnalyzerTest {
             assertThat(intent.getMaxPrice()).isEqualByComparingTo(BigDecimal.valueOf(18));
             assertThat(intent.getDietaryExclusions()).containsExactly("\u725b\u8089");
             assertThat(intent.getTasteHints()).containsExactly("\u6e05\u6de1", "\u70ed\u6c64");
+            assertThat(intent.getFoodTerms()).containsExactly("\u9e21\u86cb\u7fb9");
             assertThat(intent.getSpiceConstraint()).isEqualTo(RecommendationIntent.SpiceConstraint.NOT_TOO_SPICY);
             assertThat(intent.getSemanticQueryText()).isEqualTo("\u6e05\u6de1 \u70ed\u6c64 \u6613\u6d88\u5316");
             verify(fallbackParser, never()).parse(org.mockito.ArgumentMatchers.anyString());

@@ -24,6 +24,9 @@ public class RecommendationIntent {
     @Builder.Default
     private Set<String> tasteHints = new LinkedHashSet<>();
 
+    @Builder.Default
+    private Set<String> foodTerms = new LinkedHashSet<>();
+
     private SpiceConstraint spiceConstraint;
     private String semanticQueryText;
 

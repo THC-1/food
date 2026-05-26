@@ -68,6 +68,28 @@ class ConversationIntentMergerTest {
     }
 
     @Test
+    void detailedCurrentRequestOverridesOldSemanticStateEvenWhenItAsksForRecommendation() {
+        ConversationIntentState state = new ConversationIntentState();
+        state.setSemanticQueryText("辣 重口味");
+        state.setTasteHints(new LinkedHashSet<>(List.of("辣", "重口味")));
+
+        EffectiveRecommendationIntent result = merger.merge(
+                "清淡且便宜的你推荐一下",
+                RecommendationIntent.builder()
+                        .semanticQueryText("清淡 便宜 实惠")
+                        .tasteHints(new LinkedHashSet<>(List.of("清淡")))
+                        .build(),
+                state,
+                true
+        );
+
+        assertThat(result.recommendationRequested()).isTrue();
+        assertThat(result.intent().getSemanticQueryText()).isEqualTo("清淡 便宜 实惠");
+        assertThat(result.intent().getTasteHints()).containsExactly("清淡");
+        assertThat(result.updatedState().getSemanticQueryText()).isEqualTo("清淡 便宜 实惠");
+    }
+
+    @Test
     void questionExtractsChickenCutletFoodTerm() {
         EffectiveRecommendationIntent result = merger.merge(
                 "\u6709\u9e21\u6392\u5417\uff1f",

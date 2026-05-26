@@ -36,7 +36,6 @@ public class ConversationIntentMerger {
         LinkedHashSet<String> terms = new LinkedHashSet<>(safeSet(state.getExplicitFoodTerms()));
         String clearedTerm = clearedTerm(normalizedMessage);
         removeClearedTerm(clearedTerm, terms);
-        terms.addAll(extractFoodTerms(normalizedMessage));
         boolean tasteReset = TASTE_RESET.matcher(normalizedMessage).matches();
         boolean fullReset = FULL_RESET.matcher(normalizedMessage).matches();
         if (fullReset) {
@@ -47,13 +46,15 @@ public class ConversationIntentMerger {
         } else if (tasteReset) {
             state.setTasteHints(new LinkedHashSet<>());
         }
+        terms.addAll(currentFoodTerms(safeParsed, normalizedMessage));
 
         boolean hasState = hasConversationState(state);
         boolean continuation = isContinuation(normalizedMessage);
+        boolean inheritState = continuation && hasState && !hasCurrentIntentDetails(safeParsed, normalizedMessage);
         boolean confirmedPending = false;
         boolean recommendationRequested = currentRecommendationRequested;
 
-        if (continuation && hasState) {
+        if (inheritState) {
             recommendationRequested = true;
             ConversationIntentState.PendingConfirmation pending = state.getPendingConfirmation();
             if (pending != null) {
@@ -70,7 +71,7 @@ public class ConversationIntentMerger {
         RecommendationIntent effective = safeParsed.toBuilder()
                 .dietaryExclusions(new LinkedHashSet<>(safeSet(safeParsed.getDietaryExclusions())))
                 .tasteHints(mergedTasteHints(safeParsed, state))
-                .semanticQueryText(resolveSemanticQuery(safeParsed, state, terms, continuation && hasState, clearedTerm))
+                .semanticQueryText(resolveSemanticQuery(safeParsed, state, terms, inheritState, clearedTerm))
                 .build();
 
         state.setExplicitFoodTerms(terms);
@@ -109,6 +110,26 @@ public class ConversationIntentMerger {
         addMatch(terms, HAS_TERM.matcher(message));
         addMatch(terms, WANT_TERM.matcher(message));
         return terms;
+    }
+
+    private LinkedHashSet<String> currentFoodTerms(RecommendationIntent parsed, String message) {
+        LinkedHashSet<String> terms = new LinkedHashSet<>(safeSet(parsed.getFoodTerms()));
+        terms.addAll(extractFoodTerms(message));
+        return terms;
+    }
+
+    private boolean hasCurrentIntentDetails(RecommendationIntent parsed, String message) {
+        if (parsed.getMinPrice() != null
+                || parsed.getMaxPrice() != null
+                || parsed.getSpiceConstraint() != null
+                || !safeSet(parsed.getDietaryExclusions()).isEmpty()
+                || !safeSet(parsed.getTasteHints()).isEmpty()
+                || !safeSet(parsed.getFoodTerms()).isEmpty()) {
+            return true;
+        }
+        String semanticQuery = normalize(parsed.getSemanticQueryText());
+        return StringUtils.hasText(semanticQuery)
+                && !isContinuation(semanticQuery);
     }
 
     private void addMatch(Set<String> terms, Matcher matcher) {
@@ -153,6 +174,9 @@ public class ConversationIntentMerger {
     }
 
     private LinkedHashSet<String> mergedTasteHints(RecommendationIntent parsed, ConversationIntentState state) {
+        if (!safeSet(parsed.getTasteHints()).isEmpty() || parsed.getSpiceConstraint() != null) {
+            return new LinkedHashSet<>(safeSet(parsed.getTasteHints()));
+        }
         LinkedHashSet<String> hints = new LinkedHashSet<>(safeSet(state.getTasteHints()));
         hints.addAll(safeSet(parsed.getTasteHints()));
         return hints;

@@ -115,6 +115,7 @@ public class OpenAiCompatibleRecommendationIntentAnalyzer implements Recommendat
                 .maxPrice(decimalOrNull(root.path("maxPrice")))
                 .dietaryExclusions(textSet(root.path("dietaryExclusions")))
                 .tasteHints(textSet(root.path("tasteHints")))
+                .foodTerms(textSet(root.path("foodTerms")))
                 .spiceConstraint(spiceConstraintOrNull(root.path("spiceConstraint")))
                 .semanticQueryText(textOrFallback(root.path("semanticQueryText"), originalMessage))
                 .build();
@@ -125,20 +126,21 @@ public class OpenAiCompatibleRecommendationIntentAnalyzer implements Recommendat
                 你是EatNow校园美食平台的搜索意图分析器，在数据库筛选和向量语义检索之前，从用户消息中提取结构化的搜索意图。
 
                 输出严格的JSON，格式如下：
-                {"minPrice":数字或null,"maxPrice":数字或null,"dietaryExclusions":["排除项"],"tasteHints":["口味偏好"],"spiceConstraint":"NO_SPICY|NOT_TOO_SPICY|null","semanticQueryText":"精简的中文检索语句"}
+                {"minPrice":数字或null,"maxPrice":数字或null,"dietaryExclusions":["排除项"],"tasteHints":["口味偏好"],"foodTerms":["具体菜品名"],"spiceConstraint":"NO_SPICY|NOT_TOO_SPICY|null","semanticQueryText":"精简的中文检索语句"}
 
                 分析规则：
                 1. 仅当用户明确表达时才提取硬性筛选条件。泛泛的偏好描述（如"便宜一点""不要太贵"）不应转为具体的价格数字过滤。
                 2. dietaryExclusions 是用户明确不想吃的食材、品类或菜品特征（如"不要香菜""不吃猪肉""别放花生"）。注意区分"不想吃辣"和"不吃辣"——前者归入 tasteHints，后者才是排除项。
                 3. tasteHints 记录用户提到的口味方向和饮食需求（如"清淡""开胃""热乎""高蛋白""酸甜""下饭""养胃"），用于后续评分加权，不是硬性排除。
-                4. spiceConstraint 取值规则：明确不吃辣 → "NO_SPICY"；可以微辣但不能太辣 → "NOT_TOO_SPICY"；未提及或反而想吃辣 → null。
-                5. semanticQueryText 是最关键字段。将用户的自然语言需求改写成适合向量嵌入检索的紧凑中文查询语句：
+                4. foodTerms 只记录用户明确提到的具体菜品名（如"炒饭""酸辣粉""鸡排饭""番茄鸡蛋面"）。不要把"辣""清淡""便宜""贵"这类口味或价格词放进去，也不要把"鸡肉""牛肉"这类食材放进去，除非用户明确把它当菜品名使用。
+                5. spiceConstraint 取值规则：明确不吃辣 → "NO_SPICY"；可以微辣但不能太辣 → "NOT_TOO_SPICY"；未提及或反而想吃辣 → null。
+                6. semanticQueryText 是最关键字段。将用户的自然语言需求改写成适合向量嵌入检索的紧凑中文查询语句：
                    - 去除寒暄和冗余表达，保留核心语义
                    - 将隐含需求显式化（如"胃不舒服"→补充"清淡 养胃 易消化 热汤"，"没胃口"→补充"开胃 酸辣 下饭"）
                    - 保留预算意向关键词（如"便宜""15元以内""实惠"）
                    - 控制在30字以内，用空格分隔关键概念
-                6. 严禁编造任何食堂、菜品、商户或标签ID。
-                7. 如果用户消息不包含明确的饮食需求信息，所有数值/数组字段返回空值（null或[]），semanticQueryText 使用原消息原文。
+                7. 严禁编造任何食堂、菜品、商户或标签ID。
+                8. 如果用户消息不包含明确的饮食需求信息，所有数值/数组字段返回空值（null或[]），semanticQueryText 使用原消息原文。
                 """;
     }
 
