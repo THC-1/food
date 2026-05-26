@@ -2,14 +2,20 @@ package com.eatnow.backend.merchant.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.eatnow.backend.common.enums.RoleCode;
+import com.eatnow.backend.common.exception.BusinessException;
+import com.eatnow.backend.common.utils.SecurityUtils;
+import com.eatnow.backend.merchant.entity.Merchant;
 import com.eatnow.backend.merchant.entity.MerchantSettlementAccount;
 import com.eatnow.backend.merchant.entity.MerchantSettlementLedger;
+import com.eatnow.backend.merchant.mapper.MerchantMapper;
 import com.eatnow.backend.merchant.mapper.MerchantSettlementAccountMapper;
 import com.eatnow.backend.merchant.mapper.MerchantSettlementLedgerMapper;
 import com.eatnow.backend.merchant.vo.SettlementAccountVo;
 import com.eatnow.backend.merchant.vo.SettlementLedgerVo;
 import com.eatnow.backend.order.entity.MealOrder;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,10 +27,13 @@ import java.util.List;
 @RequiredArgsConstructor
 public class MerchantSettlementService {
 
+    private static final String APPLY_APPROVED = "APPROVED";
+    private static final String STATUS_DISABLED = "DISABLED";
     private static final String SETTLEMENT_TYPE_ORDER_COMPLETED = "ORDER_COMPLETED";
 
     private final MerchantSettlementAccountMapper accountMapper;
     private final MerchantSettlementLedgerMapper ledgerMapper;
+    private final MerchantMapper merchantMapper;
 
     @Transactional
     public void settleCompletedOrder(MealOrder order) {
@@ -61,7 +70,8 @@ public class MerchantSettlementService {
         ledgerMapper.insert(ledger);
     }
 
-    public SettlementAccountVo getAccount(Long merchantId) {
+    public SettlementAccountVo getAccount() {
+        Long merchantId = getCurrentMerchantId();
         MerchantSettlementAccount account = accountMapper.selectOne(
                 new LambdaQueryWrapper<MerchantSettlementAccount>()
                         .eq(MerchantSettlementAccount::getMerchantId, merchantId)
@@ -79,7 +89,8 @@ public class MerchantSettlementService {
         return vo;
     }
 
-    public List<SettlementLedgerVo> getLedger(Long merchantId, int page, int size) {
+    public List<SettlementLedgerVo> getLedger(int page, int size) {
+        Long merchantId = getCurrentMerchantId();
         if (page < 1) {
             page = 1;
         }
@@ -90,6 +101,22 @@ public class MerchantSettlementService {
         }
         long offset = (long) (page - 1) * size;
         return ledgerMapper.selectLedgerPage(merchantId, offset, size);
+    }
+
+    private Long getCurrentMerchantId() {
+        SecurityUtils.requireRole(RoleCode.MERCHANT);
+        Merchant merchant = merchantMapper.selectOne(
+                new LambdaQueryWrapper<Merchant>()
+                        .eq(Merchant::getUserId, SecurityUtils.getCurrentUserId())
+                        .last("LIMIT 1")
+        );
+        if (merchant == null) {
+            throw new BusinessException(HttpStatus.NOT_FOUND, "Merchant not found");
+        }
+        if (!APPLY_APPROVED.equals(merchant.getApplyStatus()) || STATUS_DISABLED.equals(merchant.getStatus())) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Merchant is not approved or is disabled");
+        }
+        return merchant.getId();
     }
 
     private void ensureAccount(Long merchantId) {

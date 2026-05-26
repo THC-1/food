@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.eatnow.backend.merchant.entity.MerchantSettlementAccount;
 import com.eatnow.backend.merchant.entity.MerchantSettlementLedger;
+import com.eatnow.backend.merchant.mapper.MerchantMapper;
 import com.eatnow.backend.merchant.mapper.MerchantSettlementAccountMapper;
 import com.eatnow.backend.merchant.mapper.MerchantSettlementLedgerMapper;
 import com.eatnow.backend.order.entity.MealOrder;
@@ -25,8 +26,9 @@ class MerchantSettlementServiceTest {
 
     private final MerchantSettlementAccountMapper accountMapper = mock(MerchantSettlementAccountMapper.class);
     private final MerchantSettlementLedgerMapper ledgerMapper = mock(MerchantSettlementLedgerMapper.class);
+    private final MerchantMapper merchantMapper = mock(MerchantMapper.class);
     private final MerchantSettlementService merchantSettlementService =
-            new MerchantSettlementService(accountMapper, ledgerMapper);
+            new MerchantSettlementService(accountMapper, ledgerMapper, merchantMapper);
 
     @BeforeAll
     static void initTableInfo() {
