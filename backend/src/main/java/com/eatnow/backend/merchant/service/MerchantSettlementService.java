@@ -103,6 +103,41 @@ public class MerchantSettlementService {
         return ledgerMapper.selectLedgerPage(merchantId, offset, size);
     }
 
+    @Transactional
+    public void processWechatNotification(Long merchantId, BigDecimal amount,
+                                           String transactionNo, LocalDateTime transactedAt) {
+        MerchantSettlementLedger existing = ledgerMapper.selectOne(
+                new LambdaQueryWrapper<MerchantSettlementLedger>()
+                        .eq(MerchantSettlementLedger::getTransactionNo, transactionNo));
+        if (existing != null) {
+            throw new BusinessException(HttpStatus.CONFLICT, "Transaction already processed");
+        }
+
+        ensureAccount(merchantId);
+
+        MerchantSettlementAccount account = accountMapper.selectOne(
+                new LambdaQueryWrapper<MerchantSettlementAccount>()
+                        .eq(MerchantSettlementAccount::getMerchantId, merchantId));
+
+        BigDecimal newBalance = account.getAvailableBalance().add(amount);
+
+        account.setAvailableBalance(newBalance);
+        account.setTotalSettledAmount(account.getTotalSettledAmount().add(amount));
+        account.setUpdatedAt(LocalDateTime.now());
+        accountMapper.updateById(account);
+
+        MerchantSettlementLedger ledger = new MerchantSettlementLedger();
+        ledger.setMerchantId(merchantId);
+        ledger.setOrderId(0L);
+        ledger.setTransactionNo(transactionNo);
+        ledger.setSettlementType("WECHAT_NOTIFY");
+        ledger.setAmount(amount);
+        ledger.setBalanceAfter(newBalance);
+        ledger.setSettledAt(transactedAt);
+        ledger.setCreatedAt(LocalDateTime.now());
+        ledgerMapper.insert(ledger);
+    }
+
     private Long getCurrentMerchantId() {
         SecurityUtils.requireRole(RoleCode.MERCHANT);
         Merchant merchant = merchantMapper.selectOne(
