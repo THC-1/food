@@ -26,4 +26,9 @@ public class AdminVectorController {
     public ApiResponse<DishVectorSyncService.RebuildPreview> previewDishVectorRebuild() {
         return ApiResponse.success(syncService.previewRebuildDishVectors());
     }
+
+    @GetMapping("/status")
+    public ApiResponse<DishVectorSyncService.VectorStatus> getDishVectorStatus() {
+        return ApiResponse.success(syncService.getDishVectorStatus());
+    }
 }

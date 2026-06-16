@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.eatnow.backend.auth.security.AuthenticatedUser;
 import com.eatnow.backend.common.exception.BusinessException;
+import com.eatnow.backend.coupon.entity.UserCoupon;
 import com.eatnow.backend.coupon.mapper.UserCouponMapper;
 import com.eatnow.backend.merchant.service.MerchantSettlementService;
 import com.eatnow.backend.order.entity.MealOrder;
@@ -45,6 +46,7 @@ class OrderCompletionServiceTest {
     @BeforeAll
     static void initMealOrderTableInfo() {
         TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), MealOrder.class);
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), UserCoupon.class);
     }
 
     @AfterEach
@@ -117,6 +119,22 @@ class OrderCompletionServiceTest {
 
         verify(orderMapper, never()).update(any(), any());
         verify(merchantSettlementService, never()).settleCompletedOrder(any());
+    }
+
+    @Test
+    void cancelRejectsWhenUsedCouponCannotBeReleasedInSameTransaction() {
+        loginStudent(8L);
+        MealOrder waitingPayOrder = order(12L, "WAITING_PAY", "UNPAID");
+        waitingPayOrder.setUserCouponId(5L);
+        when(orderMapper.selectOne(any())).thenReturn(waitingPayOrder);
+        when(orderMapper.update(isNull(), any())).thenReturn(1);
+        when(userCouponMapper.update(isNull(), any())).thenReturn(0);
+
+        assertThatThrownBy(() -> orderService.cancel(12L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("coupon release failed");
+
+        verify(userCouponMapper).update(isNull(), any());
     }
 
     private MealOrder order(Long id, String orderStatus, String payStatus) {

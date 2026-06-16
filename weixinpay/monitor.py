@@ -1,6 +1,7 @@
 """Window screenshot capture, OCR, and payment text parsing."""
 import re
 import os
+import time
 from datetime import datetime
 
 import cv2
@@ -41,6 +42,13 @@ def capture_window(hwnd, crop, debug=False):
     if w <= 0 or h <= 0:
         return None
 
+    # Bring window to front so BitBlt captures current content, not stale cache
+    try:
+        win32gui.SetForegroundWindow(hwnd)
+        time.sleep(0.3)
+    except Exception:
+        pass
+
     hwnd_dc = win32gui.GetWindowDC(hwnd)
     mfc_dc = win32ui.CreateDCFromHandle(hwnd_dc)
     save_dc = mfc_dc.CreateCompatibleDC()
@@ -49,10 +57,9 @@ def capture_window(hwnd, crop, debug=False):
     bitmap.CreateCompatibleBitmap(mfc_dc, w, h)
     save_dc.SelectObject(bitmap)
 
-    try:
-        win32gui.PrintWindow(hwnd, save_dc.GetSafeHdc(), 2)
-    except Exception:
-        save_dc.BitBlt((0, 0), (w, h), mfc_dc, (0, 0), win32con.SRCCOPY)
+    # BitBlt captures the actual screen pixels (what's visible), unlike PrintWindow
+    # which can return stale cached content
+    save_dc.BitBlt((0, 0), (w, h), mfc_dc, (0, 0), win32con.SRCCOPY)
 
     bmp_info = bitmap.GetInfo()
     bmp_bits = bitmap.GetBitmapBits(True)
@@ -109,7 +116,8 @@ def parse_payment(text_lines):
                 r"(\d{4}[-/]\d{1,2}[-/]\d{1,2}\s*\d{1,2}:\d{2}(:\d{2})?)", text
             )
             if m:
-                result["transactedAt"] = m.group(1).replace("/", "-")
+                seconds = m.group(2) or ":00"
+                result["transactedAt"] = (m.group(1) + seconds).replace("/", "-")
 
         if "备注" in text:
             m = re.search(r"(?:付款方)?备注[:：]?\s*(.+)", text)

@@ -2,6 +2,7 @@ package com.eatnow.backend.llmrecommendation.intent;
 
 import com.eatnow.backend.config.RecommendationIntentProperties;
 import com.eatnow.backend.llmrecommendation.config.LlmRecommendationProperties;
+import com.eatnow.backend.llmrecommendation.service.LlmUserProfile;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
@@ -11,6 +12,8 @@ import java.io.OutputStream;
 import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -99,6 +102,76 @@ class OpenAiCompatibleRecommendationIntentAnalyzerTest {
 
         assertThat(intent).isSameAs(fallbackIntent);
         verify(fallbackParser).parse("20\u4ee5\u5185");
+    }
+
+    @Test
+    void contextualParseSendsConversationStateAndProfileToModel() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress(0), 0);
+        AtomicReference<String> requestBody = new AtomicReference<>();
+        server.createContext("/chat/completions", exchange -> {
+            requestBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            byte[] response = """
+                    {
+                      "choices": [
+                        {
+                          "message": {
+                            "content": "{\\"minPrice\\":null,\\"maxPrice\\":null,\\"dietaryExclusions\\":[],\\"tasteHints\\":[\\"\\u6e05\\u6de1\\"],\\"foodTerms\\":[\\"\\u725b\\u8089\\"],\\"spiceConstraint\\":\\"NO_SPICY\\",\\"semanticQueryText\\":\\"\\u725b\\u8089 \\u6e05\\u6de1 \\u4e0d\\u8fa3\\"}"
+                          }
+                        }
+                      ]
+                    }
+                    """.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, response.length);
+            try (OutputStream body = exchange.getResponseBody()) {
+                body.write(response);
+            }
+        });
+        server.start();
+
+        try {
+            LlmRecommendationProperties llmProperties = llmProperties();
+            llmProperties.setBaseUrl("http://localhost:" + server.getAddress().getPort());
+            RecommendationIntentParser fallbackParser = mock(RecommendationIntentParser.class);
+            OpenAiCompatibleRecommendationIntentAnalyzer analyzer = new OpenAiCompatibleRecommendationIntentAnalyzer(
+                    RestClient.builder(),
+                    new ObjectMapper(),
+                    llmProperties,
+                    new RecommendationIntentProperties(),
+                    fallbackParser
+            );
+            ConversationIntentState state = new ConversationIntentState();
+            state.setSemanticQueryText("牛肉 清淡");
+            state.setExplicitFoodTerms(new LinkedHashSet<>(List.of("牛肉")));
+            state.setTasteHints(new LinkedHashSet<>(List.of("清淡")));
+            LlmUserProfile profile = LlmUserProfile.builder()
+                    .summary("Taste preferences: 辣. Avoids: 香菜.")
+                    .longTermMemory("用户之前常点辣口")
+                    .shortTermMemory("本餐想吃牛肉")
+                    .explicitTasteTags(new LinkedHashSet<>(List.of("辣")))
+                    .avoidTags(new LinkedHashSet<>(List.of("香菜")))
+                    .build();
+
+            RecommendationIntent intent = analyzer.parse(
+                    "只要不辣一种口味",
+                    new ContextualRecommendationIntentAnalyzer.Context(
+                            state,
+                            profile,
+                            List.of("user: 那就牛肉清淡一点", "assistant: 你想要辣的还是不辣的？"),
+                            true
+                    )
+            );
+
+            assertThat(requestBody.get()).contains("conversationIntentState");
+            assertThat(requestBody.get()).contains("牛肉 清淡");
+            assertThat(requestBody.get()).contains("profileSummary");
+            assertThat(requestBody.get()).contains("用户之前常点辣口");
+            assertThat(requestBody.get()).contains("recommendationRequested");
+            assertThat(intent.getSpiceConstraint()).isEqualTo(RecommendationIntent.SpiceConstraint.NO_SPICY);
+            assertThat(intent.getSemanticQueryText()).isEqualTo("牛肉 清淡 不辣");
+        } finally {
+            server.stop(0);
+        }
     }
 
     private LlmRecommendationProperties llmProperties() {

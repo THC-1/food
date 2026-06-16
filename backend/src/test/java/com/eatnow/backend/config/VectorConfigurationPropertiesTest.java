@@ -12,8 +12,8 @@ class VectorConfigurationPropertiesTest {
 
         assertThat(properties.isEnabled()).isFalse();
         assertThat(properties.isDevEndpointsEnabled()).isFalse();
-        assertThat(properties.getSearchTopK()).isEqualTo(50);
-        assertThat(properties.getMinScore()).isEqualByComparingTo("0.35");
+        assertThat(properties.getSearchTopK()).isEqualTo(8);
+        assertThat(properties.getMinScore()).isEqualByComparingTo("0.50");
         assertThat(properties.getFilteredCandidateLimit()).isEqualTo(500);
         assertThat(properties.getQdrant().getUrl()).isEqualTo("http://localhost:6333");
         assertThat(properties.getQdrant().getCollectionName()).isEqualTo("eatnow_dishes");

@@ -1,0 +1,364 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.eatnow.backend.file.rustfsdev.RustFsMigrationMapper">
+
+    <select id="selectImageReferences" resultType="com.eatnow.backend.file.rustfsdev.RustFsMigrationImageReference">
+        SELECT 'dish.cover_image_url' AS source, cover_image_url AS url
+        FROM dish
+        WHERE cover_image_url IS NOT NULL AND TRIM(cover_image_url) != ''
+        UNION ALL
+        SELECT 'dish_image.image_url' AS source, image_url AS url
+        FROM dish_image
+        WHERE image_url IS NOT NULL AND TRIM(image_url) != ''
+        UNION ALL
+        SELECT 'student_post.cover_image_url' AS source, cover_image_url AS url
+        FROM student_post
+        WHERE cover_image_url IS NOT NULL AND TRIM(cover_image_url) != ''
+        UNION ALL
+        SELECT 'student_post_image.image_url' AS source, image_url AS url
+        FROM student_post_image
+        WHERE image_url IS NOT NULL AND TRIM(image_url) != ''
+        UNION ALL
+        SELECT 'review_image.image_url' AS source, image_url AS url
+        FROM review_image
+        WHERE image_url IS NOT NULL AND TRIM(image_url) != ''
+        UNION ALL
+        SELECT 'sys_user.avatar_url' AS source, avatar_url AS url
+        FROM sys_user
+        WHERE avatar_url IS NOT NULL AND TRIM(avatar_url) != ''
+        UNION ALL
+        SELECT 'merchant.logo_url' AS source, logo_url AS url
+        FROM merchant
+        WHERE logo_url IS NOT NULL AND TRIM(logo_url) != ''
+        UNION ALL
+        SELECT 'lottery_pool.cover_image_url' AS source, cover_image_url AS url
+        FROM lottery_pool
+        WHERE cover_image_url IS NOT NULL AND TRIM(cover_image_url) != ''
+    </select>
+
+    <update id="createImageUrlBackupTable">
+        CREATE TABLE IF NOT EXISTS image_url_migration_backup (
+            id BIGINT PRIMARY KEY AUTO_INCREMENT,
+            source_table VARCHAR(64) NOT NULL,
+            source_column VARCHAR(64) NOT NULL,
+            source_id BIGINT NOT NULL,
+            old_url VARCHAR(1024) NOT NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uk_image_url_backup_source (source_table, source_column, source_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='Image URL migration backup'
+    </update>
+
+    <insert id="insertImageUrlBackupSnapshot">
+        INSERT IGNORE INTO image_url_migration_backup (source_table, source_column, source_id, old_url)
+        SELECT 'dish', 'cover_image_url', id, cover_image_url
+        FROM dish
+        WHERE cover_image_url IS NOT NULL AND TRIM(cover_image_url) != ''
+        UNION ALL
+        SELECT 'dish_image', 'image_url', id, image_url
+        FROM dish_image
+        WHERE image_url IS NOT NULL AND TRIM(image_url) != ''
+        UNION ALL
+        SELECT 'student_post', 'cover_image_url', id, cover_image_url
+        FROM student_post
+        WHERE cover_image_url IS NOT NULL AND TRIM(cover_image_url) != ''
+        UNION ALL
+        SELECT 'student_post_image', 'image_url', id, image_url
+        FROM student_post_image
+        WHERE image_url IS NOT NULL AND TRIM(image_url) != ''
+        UNION ALL
+        SELECT 'review_image', 'image_url', id, image_url
+        FROM review_image
+        WHERE image_url IS NOT NULL AND TRIM(image_url) != ''
+        UNION ALL
+        SELECT 'sys_user', 'avatar_url', id, avatar_url
+        FROM sys_user
+        WHERE avatar_url IS NOT NULL AND TRIM(avatar_url) != ''
+        UNION ALL
+        SELECT 'merchant', 'logo_url', id, logo_url
+        FROM merchant
+        WHERE logo_url IS NOT NULL AND TRIM(logo_url) != ''
+        UNION ALL
+        SELECT 'lottery_pool', 'cover_image_url', id, cover_image_url
+        FROM lottery_pool
+        WHERE cover_image_url IS NOT NULL AND TRIM(cover_image_url) != ''
+    </insert>
+
+    <select id="countImageUrlBackupRows" resultType="int">
+        SELECT COUNT(*)
+        FROM image_url_migration_backup
+    </select>
+
+    <sql id="imageUrlCase">
+        <foreach collection="mappings" item="mapping">
+            <foreach collection="mapping.oldUrlVariants" item="oldUrl">
+                WHEN #{oldUrl} THEN #{mapping.newUrl}
+            </foreach>
+        </foreach>
+    </sql>
+
+    <sql id="imageUrlWhereIn">
+        <foreach collection="mappings" item="mapping" separator=",">
+            <foreach collection="mapping.oldUrlVariants" item="oldUrl" separator=",">
+                #{oldUrl}
+            </foreach>
+        </foreach>
+    </sql>
+
+    <update id="updateDishCoverImageUrls">
+        <choose>
+            <when test="mappings != null and mappings.size() > 0">
+                UPDATE dish
+                SET cover_image_url = CASE cover_image_url
+                    <include refid="imageUrlCase"/>
+                    ELSE cover_image_url
+                END
+                WHERE cover_image_url IN (<include refid="imageUrlWhereIn"/>)
+            </when>
+            <otherwise>
+                UPDATE dish SET cover_image_url = cover_image_url WHERE 1 = 0
+            </otherwise>
+        </choose>
+    </update>
+
+    <update id="updateDishImageUrls">
+        <choose>
+            <when test="mappings != null and mappings.size() > 0">
+                UPDATE dish_image
+                SET image_url = CASE image_url
+                    <include refid="imageUrlCase"/>
+                    ELSE image_url
+                END
+                WHERE image_url IN (<include refid="imageUrlWhereIn"/>)
+            </when>
+            <otherwise>
+                UPDATE dish_image SET image_url = image_url WHERE 1 = 0
+            </otherwise>
+        </choose>
+    </update>
+
+    <update id="updateStudentPostCoverImageUrls">
+        <choose>
+            <when test="mappings != null and mappings.size() > 0">
+                UPDATE student_post
+                SET cover_image_url = CASE cover_image_url
+                    <include refid="imageUrlCase"/>
+                    ELSE cover_image_url
+                END
+                WHERE cover_image_url IN (<include refid="imageUrlWhereIn"/>)
+            </when>
+            <otherwise>
+                UPDATE student_post SET cover_image_url = cover_image_url WHERE 1 = 0
+            </otherwise>
+        </choose>
+    </update>
+
+    <update id="updateStudentPostImageUrls">
+        <choose>
+            <when test="mappings != null and mappings.size() > 0">
+                UPDATE student_post_image
+                SET image_url = CASE image_url
+                    <include refid="imageUrlCase"/>
+                    ELSE image_url
+                END
+                WHERE image_url IN (<include refid="imageUrlWhereIn"/>)
+            </when>
+            <otherwise>
+                UPDATE student_post_image SET image_url = image_url WHERE 1 = 0
+            </otherwise>
+        </choose>
+    </update>
+
+    <update id="updateReviewImageUrls">
+        <choose>
+            <when test="mappings != null and mappings.size() > 0">
+                UPDATE review_image
+                SET image_url = CASE image_url
+                    <include refid="imageUrlCase"/>
+                    ELSE image_url
+                END
+                WHERE image_url IN (<include refid="imageUrlWhereIn"/>)
+            </when>
+            <otherwise>
+                UPDATE review_image SET image_url = image_url WHERE 1 = 0
+            </otherwise>
+        </choose>
+    </update>
+
+    <update id="updateSysUserAvatarUrls">
+        <choose>
+            <when test="mappings != null and mappings.size() > 0">
+                UPDATE sys_user
+                SET avatar_url = CASE avatar_url
+                    <include refid="imageUrlCase"/>
+                    ELSE avatar_url
+                END
+                WHERE avatar_url IN (<include refid="imageUrlWhereIn"/>)
+            </when>
+            <otherwise>
+                UPDATE sys_user SET avatar_url = avatar_url WHERE 1 = 0
+            </otherwise>
+        </choose>
+    </update>
+
+    <update id="updateMerchantLogoUrls">
+        <choose>
+            <when test="mappings != null and mappings.size() > 0">
+                UPDATE merchant
+                SET logo_url = CASE logo_url
+                    <include refid="imageUrlCase"/>
+                    ELSE logo_url
+                END
+                WHERE logo_url IN (<include refid="imageUrlWhereIn"/>)
+            </when>
+            <otherwise>
+                UPDATE merchant SET logo_url = logo_url WHERE 1 = 0
+            </otherwise>
+        </choose>
+    </update>
+
+    <update id="updateLotteryPoolCoverImageUrls">
+        <choose>
+            <when test="mappings != null and mappings.size() > 0">
+                UPDATE lottery_pool
+                SET cover_image_url = CASE cover_image_url
+                    <include refid="imageUrlCase"/>
+                    ELSE cover_image_url
+                END
+                WHERE cover_image_url IN (<include refid="imageUrlWhereIn"/>)
+            </when>
+            <otherwise>
+                UPDATE lottery_pool SET cover_image_url = cover_image_url WHERE 1 = 0
+            </otherwise>
+        </choose>
+    </update>
+
+    <update id="rollbackDishCoverImageUrls">
+        UPDATE dish d
+        INNER JOIN image_url_migration_backup b
+            ON b.source_table = 'dish'
+            AND b.source_column = 'cover_image_url'
+            AND b.source_id = d.id
+        SET d.cover_image_url = b.old_url
+        WHERE NOT (d.cover_image_url &lt;=&gt; b.old_url)
+    </update>
+
+    <update id="rollbackDishImageUrls">
+        UPDATE dish_image di
+        INNER JOIN image_url_migration_backup b
+            ON b.source_table = 'dish_image'
+            AND b.source_column = 'image_url'
+            AND b.source_id = di.id
+        SET di.image_url = b.old_url
+        WHERE NOT (di.image_url &lt;=&gt; b.old_url)
+    </update>
+
+    <update id="rollbackStudentPostCoverImageUrls">
+        UPDATE student_post sp
+        INNER JOIN image_url_migration_backup b
+            ON b.source_table = 'student_post'
+            AND b.source_column = 'cover_image_url'
+            AND b.source_id = sp.id
+        SET sp.cover_image_url = b.old_url
+        WHERE NOT (sp.cover_image_url &lt;=&gt; b.old_url)
+    </update>
+
+    <update id="rollbackStudentPostImageUrls">
+        UPDATE student_post_image spi
+        INNER JOIN image_url_migration_backup b
+            ON b.source_table = 'student_post_image'
+            AND b.source_column = 'image_url'
+            AND b.source_id = spi.id
+        SET spi.image_url = b.old_url
+        WHERE NOT (spi.image_url &lt;=&gt; b.old_url)
+    </update>
+
+    <update id="rollbackReviewImageUrls">
+        UPDATE review_image ri
+        INNER JOIN image_url_migration_backup b
+            ON b.source_table = 'review_image'
+            AND b.source_column = 'image_url'
+            AND b.source_id = ri.id
+        SET ri.image_url = b.old_url
+        WHERE NOT (ri.image_url &lt;=&gt; b.old_url)
+    </update>
+
+    <update id="rollbackSysUserAvatarUrls">
+        UPDATE sys_user su
+        INNER JOIN image_url_migration_backup b
+            ON b.source_table = 'sys_user'
+            AND b.source_column = 'avatar_url'
+            AND b.source_id = su.id
+        SET su.avatar_url = b.old_url
+        WHERE NOT (su.avatar_url &lt;=&gt; b.old_url)
+    </update>
+
+    <update id="rollbackMerchantLogoUrls">
+        UPDATE merchant m
+        INNER JOIN image_url_migration_backup b
+            ON b.source_table = 'merchant'
+            AND b.source_column = 'logo_url'
+            AND b.source_id = m.id
+        SET m.logo_url = b.old_url
+        WHERE NOT (m.logo_url &lt;=&gt; b.old_url)
+    </update>
+
+    <update id="rollbackLotteryPoolCoverImageUrls">
+        UPDATE lottery_pool lp
+        INNER JOIN image_url_migration_backup b
+            ON b.source_table = 'lottery_pool'
+            AND b.source_column = 'cover_image_url'
+            AND b.source_id = lp.id
+        SET lp.cover_image_url = b.old_url
+        WHERE NOT (lp.cover_image_url &lt;=&gt; b.old_url)
+    </update>
+
+    <update id="promoteDishCoverImagePreviewPath">
+        UPDATE dish
+        SET cover_image_url = REPLACE(cover_image_url, '/api/v1/dev/rustfs/preview/', '/api/v1/assets/preview/')
+        WHERE cover_image_url LIKE '/api/v1/dev/rustfs/preview/%'
+    </update>
+
+    <update id="promoteDishImagePreviewPath">
+        UPDATE dish_image
+        SET image_url = REPLACE(image_url, '/api/v1/dev/rustfs/preview/', '/api/v1/assets/preview/')
+        WHERE image_url LIKE '/api/v1/dev/rustfs/preview/%'
+    </update>
+
+    <update id="promoteStudentPostCoverImagePreviewPath">
+        UPDATE student_post
+        SET cover_image_url = REPLACE(cover_image_url, '/api/v1/dev/rustfs/preview/', '/api/v1/assets/preview/')
+        WHERE cover_image_url LIKE '/api/v1/dev/rustfs/preview/%'
+    </update>
+
+    <update id="promoteStudentPostImagePreviewPath">
+        UPDATE student_post_image
+        SET image_url = REPLACE(image_url, '/api/v1/dev/rustfs/preview/', '/api/v1/assets/preview/')
+        WHERE image_url LIKE '/api/v1/dev/rustfs/preview/%'
+    </update>
+
+    <update id="promoteReviewImagePreviewPath">
+        UPDATE review_image
+        SET image_url = REPLACE(image_url, '/api/v1/dev/rustfs/preview/', '/api/v1/assets/preview/')
+        WHERE image_url LIKE '/api/v1/dev/rustfs/preview/%'
+    </update>
+
+    <update id="promoteSysUserAvatarPreviewPath">
+        UPDATE sys_user
+        SET avatar_url = REPLACE(avatar_url, '/api/v1/dev/rustfs/preview/', '/api/v1/assets/preview/')
+        WHERE avatar_url LIKE '/api/v1/dev/rustfs/preview/%'
+    </update>
+
+    <update id="promoteMerchantLogoPreviewPath">
+        UPDATE merchant
+        SET logo_url = REPLACE(logo_url, '/api/v1/dev/rustfs/preview/', '/api/v1/assets/preview/')
+        WHERE logo_url LIKE '/api/v1/dev/rustfs/preview/%'
+    </update>
+
+    <update id="promoteLotteryPoolCoverImagePreviewPath">
+        UPDATE lottery_pool
+        SET cover_image_url = REPLACE(cover_image_url, '/api/v1/dev/rustfs/preview/', '/api/v1/assets/preview/')
+        WHERE cover_image_url LIKE '/api/v1/dev/rustfs/preview/%'
+    </update>
+</mapper>

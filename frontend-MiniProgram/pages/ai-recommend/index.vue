@@ -109,11 +109,11 @@
 </template>
 
 <script>
-import { chatWithMerchantLlmRecommendation } from '../../services/merchant.js'
 import { chatWithLlmRecommendation } from '../../services/student.js'
 import { assetUrl, hasToken } from '../../utils/request.js'
 
 const CONVERSATION_KEY = 'eatnow_ai_conversation_id'
+const MESSAGES_KEY = 'eatnow_ai_messages'
 
 export default {
   data() {
@@ -137,6 +137,7 @@ export default {
   onLoad() {
     this.role = uni.getStorageSync('eatnow_role') || 'STUDENT'
     this.conversationId = uni.getStorageSync(this.conversationKey()) || ''
+    this.restoreSessionMessages()
   },
   computed: {
     isMerchant() {
@@ -213,15 +214,46 @@ export default {
         recallMeta: '',
         ...message
       })
+      this.saveSessionMessages()
       this.$nextTick(this.scrollToBottom)
     },
     conversationKey() {
       return `${CONVERSATION_KEY}_${this.role || 'STUDENT'}`
     },
-    sendChatRequest(payload) {
-      if (this.isMerchant) {
-        return chatWithMerchantLlmRecommendation(payload)
+    messagesKey() {
+      return `${MESSAGES_KEY}_${this.role || 'STUDENT'}`
+    },
+    sessionMessageStore() {
+      if (typeof getApp !== 'function') {
+        return null
       }
+      const globalData = getApp().globalData || (getApp().globalData = {})
+      if (!globalData[MESSAGES_KEY]) {
+        globalData[MESSAGES_KEY] = {}
+      }
+      return globalData[MESSAGES_KEY]
+    },
+    restoreSessionMessages() {
+      const store = this.sessionMessageStore()
+      const session = store && store[this.messagesKey()]
+      if (!session || !Array.isArray(session.messages) || !session.messages.length) {
+        return
+      }
+      this.messages = session.messages
+      this.conversationId = session.conversationId || this.conversationId
+      this.$nextTick(this.scrollToBottom)
+    },
+    saveSessionMessages() {
+      const store = this.sessionMessageStore()
+      if (!store) {
+        return
+      }
+      store[this.messagesKey()] = {
+        conversationId: this.conversationId,
+        messages: this.messages
+      }
+    },
+    sendChatRequest(payload) {
       return chatWithLlmRecommendation(payload)
     },
     buildRecallMeta(data) {

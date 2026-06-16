@@ -30,6 +30,25 @@ test('mine order detail lets preparing orders confirm pickup through the order a
   assert.match(orderDetailPage, /completeOrder\(this\.id\)/)
 })
 
+test('mine order pages expose cancel entry only for unpaid waiting-pay orders', () => {
+  assert.match(studentService, /export function cancelOrder\(id\)/)
+  assert.match(studentService, /\/api\/v1\/orders\/\$\{id\}\/cancel/)
+
+  assert.match(ordersPage, /import \{ cancelOrder, fetchOrders \}/)
+  assert.match(ordersPage, /v-if="canCancelOrder\(order\)"/)
+  assert.match(ordersPage, /@tap\.stop="cancelOrderFromList\(order\)"/)
+  assert.match(ordersPage, /order\.orderStatus === 'WAITING_PAY'/)
+  assert.match(ordersPage, /order\.payStatus === 'UNPAID'/)
+  assert.match(ordersPage, /cancelOrder\(order\.id\)/)
+
+  assert.match(orderDetailPage, /import \{ cancelOrder, completeOrder, fetchOrderDetail \}/)
+  assert.match(orderDetailPage, /v-if="canCancelOrder"/)
+  assert.match(orderDetailPage, /@tap="cancelCurrentOrder"/)
+  assert.match(orderDetailPage, /this\.order\.orderStatus === 'WAITING_PAY'/)
+  assert.match(orderDetailPage, /this\.order\.payStatus === 'UNPAID'/)
+  assert.match(orderDetailPage, /cancelOrder\(this\.id\)/)
+})
+
 test('mine order detail only renders order data already returned by the order api', () => {
   for (const field of ['order.takeNo', 'order.dishName', 'order.orderNo', 'order.createdAt', 'order.payMethod']) {
     assert.match(orderDetailPage, new RegExp(field.replace('.', '\\.')))

@@ -14,6 +14,7 @@ public class DishListVo {
     private Long stallId;
     private String name;
     private String description;
+    private String coverImageUrl;
     private BigDecimal price;
     private Long categoryId;
     private String categoryName;

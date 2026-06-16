@@ -77,6 +77,52 @@ class DishVectorSyncServiceTest {
         assertThat(vectorStore.deletedDishIds).isEmpty();
     }
 
+    @Test
+    void syncDishVectorIndexesSingleDishWhenItIsIndexable() {
+        RecordingIndexService indexService = new RecordingIndexService();
+        RecordingDishVectorStore vectorStore = new RecordingDishVectorStore();
+        DishVectorSyncService syncService = service(documents(), List.of(), indexService, vectorStore, 2);
+
+        DishVectorSyncService.SyncResult result = syncService.syncDishVector(2L);
+
+        assertThat(result.dishId()).isEqualTo(2L);
+        assertThat(result.indexed()).isTrue();
+        assertThat(result.deleted()).isFalse();
+        assertThat(indexService.indexedDocuments)
+                .extracting(DishVectorDocument::dishId)
+                .containsExactly(2L);
+        assertThat(vectorStore.deletedDishIds).isEmpty();
+    }
+
+    @Test
+    void syncDishVectorDeletesExistingVectorWhenDishIsNotIndexable() {
+        RecordingIndexService indexService = new RecordingIndexService();
+        RecordingDishVectorStore vectorStore = new RecordingDishVectorStore();
+        DishVectorSyncService syncService = service(documents(), List.of(), indexService, vectorStore, 2);
+
+        DishVectorSyncService.SyncResult result = syncService.syncDishVector(8L);
+
+        assertThat(result.dishId()).isEqualTo(8L);
+        assertThat(result.indexed()).isFalse();
+        assertThat(result.deleted()).isTrue();
+        assertThat(indexService.indexedDocuments).isEmpty();
+        assertThat(vectorStore.deletedDishIds).containsExactly(8L);
+    }
+
+    @Test
+    void statusReportsIndexableIndexedAndPendingCounts() {
+        RecordingIndexService indexService = new RecordingIndexService();
+        RecordingDishVectorStore vectorStore = new RecordingDishVectorStore();
+        vectorStore.indexedCount = 2;
+        DishVectorSyncService syncService = service(documents(), List.of(), indexService, vectorStore, 2);
+
+        DishVectorSyncService.VectorStatus status = syncService.getDishVectorStatus();
+
+        assertThat(status.indexableCount()).isEqualTo(3);
+        assertThat(status.indexedCount()).isEqualTo(2);
+        assertThat(status.pendingCount()).isEqualTo(1);
+    }
+
     private DishVectorSyncService service(
             List<DishVectorDocument> indexableDocuments,
             List<Long> nonIndexableDishIds,
@@ -118,6 +164,13 @@ class DishVectorSyncServiceTest {
         }
 
         @Override
+        public List<DishVectorDocument> findIndexableDishById(Long dishId) {
+            return indexableDocuments.stream()
+                    .filter(document -> document.dishId().equals(dishId))
+                    .toList();
+        }
+
+        @Override
         public List<Long> findNonIndexableDishIds() {
             return nonIndexableDishIds;
         }
@@ -155,6 +208,7 @@ class DishVectorSyncServiceTest {
 
         private final List<Long> deletedDishIds = new ArrayList<>();
         private boolean failDeletes;
+        private int indexedCount;
 
         @Override
         public void upsert(DishVectorDocument document, String vectorText, double[] vector) {
@@ -171,6 +225,11 @@ class DishVectorSyncServiceTest {
         @Override
         public List<DishVectorSearchResult> search(double[] vector, int limit, Double minScore) {
             return List.of();
+        }
+
+        @Override
+        public int countIndexedDishVectors() {
+            return indexedCount;
         }
     }
 }

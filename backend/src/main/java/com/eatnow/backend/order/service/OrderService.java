@@ -182,7 +182,7 @@ public class OrderService {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "only unpaid orders can be cancelled");
         }
 
-        orderMapper.update(
+        int cancelled = orderMapper.update(
                 null,
                 new LambdaUpdateWrapper<MealOrder>()
                         .eq(MealOrder::getId, id)
@@ -191,8 +191,11 @@ public class OrderService {
                         .eq(MealOrder::getPayStatus, PAY_STATUS_UNPAID)
                         .set(MealOrder::getOrderStatus, ORDER_STATUS_CANCELLED)
         );
+        if (cancelled != 1) {
+            throw new BusinessException(HttpStatus.CONFLICT, "order cancel failed, please refresh and retry");
+        }
         if (order.getUserCouponId() != null) {
-            userCouponMapper.update(
+            int released = userCouponMapper.update(
                     null,
                     new LambdaUpdateWrapper<UserCoupon>()
                             .eq(UserCoupon::getId, order.getUserCouponId())
@@ -203,6 +206,9 @@ public class OrderService {
                             .set(UserCoupon::getOrderId, null)
                             .set(UserCoupon::getUsedAt, null)
             );
+            if (released != 1) {
+                throw new BusinessException(HttpStatus.CONFLICT, "coupon release failed, order cancel rolled back");
+            }
         }
         return getOwnedOrder(id, userId);
     }

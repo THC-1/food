@@ -32,6 +32,7 @@ public class LlmCandidateDishVo {
     private String coverImageUrl;
     private String currentRecommendReason;
     private String currentRecommendType;
+    private String status;
     private LocalDateTime createdAt;
     private List<String> images = new ArrayList<>();
     private List<String> tags = new ArrayList<>();

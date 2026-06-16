@@ -40,6 +40,7 @@
             d.favorite_count AS favoriteCount,
             d.review_count AS commentCount,
             d.cover_image_url AS coverImageUrl,
+            d.status,
             (
                 SELECT mr.recommend_reason
                 FROM merchant_recommendation mr
@@ -297,6 +298,27 @@
                 AND 1 = 0
             </otherwise>
         </choose>
+    </select>
+
+    <select id="selectMentionedCandidateDishes" resultType="com.eatnow.backend.llmrecommendation.vo.LlmCandidateDishVo">
+        <include refid="CandidateSelect"/>
+        <include refid="PublicDishJoins"/>
+        WHERE d.status IN ('ON_SALE', 'SOLD_OUT')
+          AND m.apply_status = 'APPROVED'
+          AND m.status = 'OPEN'
+          AND s.status = 'OPEN'
+          AND c.status = 'OPEN'
+          AND (
+            (#{message} IS NOT NULL AND #{message} != '' AND #{message} LIKE CONCAT('%', d.name, '%'))
+            <if test="terms != null and terms.size() > 0">
+                OR
+                <foreach collection="terms" item="term" separator=" OR ">
+                    d.name = #{term}
+                </foreach>
+            </if>
+          )
+        ORDER BY FIELD(d.status, 'ON_SALE', 'SOLD_OUT'), CHAR_LENGTH(d.name) DESC, d.id DESC
+        LIMIT #{limit}
     </select>
 
     <select id="selectCandidateDishIds" resultType="java.lang.Long">

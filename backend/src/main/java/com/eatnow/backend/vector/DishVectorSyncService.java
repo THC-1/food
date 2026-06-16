@@ -89,6 +89,28 @@ public class DishVectorSyncService {
         return new RebuildPreview(documentRepository.countIndexableDishes());
     }
 
+    public SyncResult syncDishVector(Long dishId) {
+        if (dishId == null || dishId <= 0) {
+            throw new IllegalArgumentException("dishId must be positive");
+        }
+        List<DishVectorDocument> documents = documentRepository.findIndexableDishById(dishId);
+        if (documents.isEmpty()) {
+            vectorStore.deleteByDishIds(List.of(dishId));
+            log.info("Dish vector removed because dish is not indexable, dishId={}", dishId);
+            return new SyncResult(dishId, false, true);
+        }
+        DishVectorDocument document = documents.get(0);
+        indexService.indexDish(document);
+        log.info("Dish vector synced, dishId={}", dishId);
+        return new SyncResult(dishId, true, false);
+    }
+
+    public VectorStatus getDishVectorStatus() {
+        int indexableCount = documentRepository.countIndexableDishes();
+        int indexedCount = vectorStore.countIndexedDishVectors();
+        return new VectorStatus(indexableCount, indexedCount, Math.max(0, indexableCount - indexedCount));
+    }
+
     public record RebuildResult(
             int indexedCount,
             int failedCount,
@@ -100,6 +122,12 @@ public class DishVectorSyncService {
     }
 
     public record RebuildPreview(int indexableCount) {
+    }
+
+    public record SyncResult(Long dishId, boolean indexed, boolean deleted) {
+    }
+
+    public record VectorStatus(int indexableCount, int indexedCount, int pendingCount) {
     }
 
     private record DeleteResult(int deletedCount, List<Long> failedDishIds) {

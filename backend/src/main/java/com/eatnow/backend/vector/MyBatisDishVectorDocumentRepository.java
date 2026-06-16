@@ -19,6 +19,14 @@ public class MyBatisDishVectorDocumentRepository implements DishVectorDocumentRe
     }
 
     @Override
+    public List<DishVectorDocument> findIndexableDishById(Long dishId) {
+        if (dishId == null) {
+            return List.of();
+        }
+        return assembler.assemble(dishMapper.selectDishVectorSourceRowsByDishId(dishId));
+    }
+
+    @Override
     public List<Long> findNonIndexableDishIds() {
         return dishMapper.selectNonIndexableDishIds();
     }

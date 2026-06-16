@@ -23,7 +23,9 @@ import com.eatnow.backend.dish.vo.DishTagRelationVo;
 import com.eatnow.backend.dish.vo.DishTagVo;
 import com.eatnow.backend.merchant.entity.Merchant;
 import com.eatnow.backend.merchant.mapper.MerchantMapper;
+import com.eatnow.backend.vector.DishVectorSyncService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,6 +42,7 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class DishManageService {
 
     private static final String APPLY_APPROVED = "APPROVED";
@@ -59,6 +62,7 @@ public class DishManageService {
     private final CanteenMapper canteenMapper;
     private final CategoryMapper categoryMapper;
     private final TagMapper tagMapper;
+    private final DishVectorSyncService dishVectorSyncService;
 
     @Transactional
     public Long createDish(DishSaveRequest request) {
@@ -88,6 +92,7 @@ public class DishManageService {
         replaceImages(dish.getId(), images);
         replaceTags(dish.getId(), tagIds);
         dishMapper.upsertDishLotteryPool(dish.getId());
+        syncDishVectorQuietly(dish.getId());
         return dish.getId();
     }
 
@@ -116,6 +121,7 @@ public class DishManageService {
         replaceImages(dishId, images);
         replaceTags(dishId, tagIds);
         dishMapper.upsertDishLotteryPool(dishId);
+        syncDishVectorQuietly(dishId);
         return getManageDishDetail(dishId, merchant.getId());
     }
 
@@ -143,6 +149,7 @@ public class DishManageService {
                         .set(Dish::getStatus, normalizedStatus)
         );
         syncDishLotteryPool(dishId, normalizedStatus);
+        syncDishVectorQuietly(dishId);
     }
 
     @Transactional
@@ -156,6 +163,15 @@ public class DishManageService {
                         .set(Dish::getStatus, DISH_STATUS_DELETED)
         );
         dishMapper.updateDishLotteryPoolStatus(dishId, LOTTERY_POOL_STATUS_INACTIVE);
+        syncDishVectorQuietly(dishId);
+    }
+
+    private void syncDishVectorQuietly(Long dishId) {
+        try {
+            dishVectorSyncService.syncDishVector(dishId);
+        } catch (RuntimeException exception) {
+            log.warn("Dish vector sync failed after dish change, dishId={}", dishId, exception);
+        }
     }
 
     private DishDetailVo getManageDishDetail(Long dishId, Long merchantId) {

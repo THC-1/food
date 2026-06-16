@@ -45,7 +45,10 @@
 
     <view v-if="submittedOrder" class="success-card">
       <text class="success-title">订单已提交</text>
-      <text class="success-sub">订单号：{{ submittedOrder.orderNo }}</text>
+      <view class="success-sub order-no-row">
+        <text>订单号：{{ submittedOrder.orderNo }}</text>
+        <text class="copy-btn" @tap="copyOrderNo">复制</text>
+      </view>
       <text class="success-sub">请微信转账 ￥{{ money(submittedOrder.payAmount) }} 到商家，备注订单号</text>
       <text class="success-sub">付款后商家自动确认，请耐心等待</text>
     </view>
@@ -297,6 +300,14 @@ export default {
       }
       uni.switchTab({ url: '/pages/index/index' })
     },
+    copyOrderNo() {
+      uni.setClipboardData({
+        data: this.submittedOrder.orderNo,
+        success: () => {
+          uni.showToast({ title: '已复制订单号', icon: 'success' })
+        }
+      })
+    },
     money(value) {
       return Number(value || 0).toFixed(2)
     },
@@ -474,6 +485,21 @@ export default {
   margin-top: 12rpx;
   color: #5d4a3b;
   font-size: 26rpx;
+}
+
+.order-no-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.copy-btn {
+  color: #7fbd41;
+  font-size: 24rpx;
+  font-weight: 700;
+  padding: 8rpx 18rpx;
+  border: 2rpx solid #7fbd41;
+  border-radius: 999rpx;
 }
 
 .coupon-value {

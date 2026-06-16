@@ -7,6 +7,7 @@ import PageShell from '@/components/PageShell.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { api } from '@/services/api'
+import { assetUrl } from '@/utils/assets'
 import { formatDateTime, formatMoney, formatScore } from '@/utils/format'
 
 const filters = reactive({
@@ -142,7 +143,7 @@ onMounted(async () => {
             <tr v-for="item in records" :key="item.id">
               <td>
                 <div class="dish-cell">
-                  <img :src="item.coverImageUrl || '/favicon.ico'" alt="" />
+                  <img :src="assetUrl(item.coverImageUrl)" alt="" />
                   <div>
                     <strong>{{ item.name }}</strong>
                     <small>{{ item.categoryName || '未分类' }} · {{ formatDateTime(item.createdAt) }}</small>
@@ -193,7 +194,7 @@ onMounted(async () => {
     <ModalDialog :open="detailOpen" title="菜品详情" wide @close="detailOpen = false">
       <div v-if="detail" class="dish-detail">
         <div class="image-strip">
-          <img v-for="image in detail.images || []" :key="image" :src="image" alt="" />
+          <img v-for="image in detail.images || []" :key="image" :src="assetUrl(image)" alt="" />
           <div v-if="!detail.images?.length" class="image-empty">暂无图片</div>
         </div>
         <div class="detail-grid">

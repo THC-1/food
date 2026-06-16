@@ -47,7 +47,9 @@ import com.eatnow.backend.user.entity.SysUserRole;
 import com.eatnow.backend.user.mapper.SysRoleMapper;
 import com.eatnow.backend.user.mapper.SysUserMapper;
 import com.eatnow.backend.user.mapper.SysUserRoleMapper;
+import com.eatnow.backend.vector.DishVectorSyncService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -64,6 +66,7 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class AdminService {
 
     private static final String ROLE_STUDENT = "STUDENT";
@@ -108,6 +111,7 @@ public class AdminService {
     private final StallMapper stallMapper;
     private final ReviewMapper reviewMapper;
     private final ReviewService reviewService;
+    private final DishVectorSyncService dishVectorSyncService;
 
     public PageResult<AdminUserListItemVo> listUsers(String role, String status, String keyword, Integer page, Integer size) {
         requireAdmin();
@@ -424,6 +428,15 @@ public class AdminService {
                         .set(Dish::getStatus, normalizedStatus)
         );
         syncDishLotteryPool(dishId, normalizedStatus);
+        syncDishVectorQuietly(dishId);
+    }
+
+    private void syncDishVectorQuietly(Long dishId) {
+        try {
+            dishVectorSyncService.syncDishVector(dishId);
+        } catch (RuntimeException exception) {
+            log.warn("Dish vector sync failed after admin dish status change, dishId={}", dishId, exception);
+        }
     }
 
     public PageResult<AdminReviewItemVo> listReviews(String targetType, String status, String keyword, Integer page, Integer size) {

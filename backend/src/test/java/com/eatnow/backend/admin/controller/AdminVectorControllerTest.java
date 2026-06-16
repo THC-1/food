@@ -33,4 +33,13 @@ class AdminVectorControllerTest {
         assertThat(controller.previewDishVectorRebuild().getData()).isSameAs(preview);
         verify(syncService).previewRebuildDishVectors();
     }
+
+    @Test
+    void statusDelegatesToSyncService() {
+        DishVectorSyncService.VectorStatus status = new DishVectorSyncService.VectorStatus(8, 6, 2);
+        when(syncService.getDishVectorStatus()).thenReturn(status);
+
+        assertThat(controller.getDishVectorStatus().getData()).isSameAs(status);
+        verify(syncService).getDishVectorStatus();
+    }
 }

@@ -88,4 +88,19 @@ class DishCandidateFilterServiceTest {
         assertThat(captor.getValue().getMaxPrice()).isEqualByComparingTo(BigDecimal.valueOf(25));
         assertThat(captor.getValue().getDietaryExclusions()).containsExactly("\u725b\u8089");
     }
+
+    @Test
+    void noSpicyConstraintAddsSpicyHardExclusion() {
+        RecommendationIntent intent = RecommendationIntent.builder()
+                .spiceConstraint(RecommendationIntent.SpiceConstraint.NO_SPICY)
+                .build();
+        when(mapper.selectCandidateDishIds(org.mockito.ArgumentMatchers.any(), eq(20)))
+                .thenReturn(List.of(7L));
+
+        service.selectAllowedDishIds(null, intent, 20);
+
+        ArgumentCaptor<DishCandidateFilter> captor = ArgumentCaptor.forClass(DishCandidateFilter.class);
+        verify(mapper).selectCandidateDishIds(captor.capture(), eq(20));
+        assertThat(captor.getValue().getDietaryExclusions()).containsExactly("辣");
+    }
 }

@@ -10,7 +10,9 @@ import com.eatnow.backend.llmrecommendation.config.LlmRecommendationProperties;
 import com.eatnow.backend.llmrecommendation.dto.LlmRecommendationChatRequest;
 import com.eatnow.backend.llmrecommendation.intent.ConversationIntentMerger;
 import com.eatnow.backend.llmrecommendation.intent.ConversationIntentState;
+import com.eatnow.backend.llmrecommendation.intent.ContextualRecommendationIntentAnalyzer;
 import com.eatnow.backend.llmrecommendation.intent.RecommendationIntent;
+import com.eatnow.backend.llmrecommendation.intent.RecommendationIntentAnalyzer;
 import com.eatnow.backend.llmrecommendation.intent.RecommendationIntentParser;
 import com.eatnow.backend.llmrecommendation.intent.UserPreferenceMerger;
 import com.eatnow.backend.llmrecommendation.mapper.LlmRecommendationMapper;
@@ -19,6 +21,7 @@ import com.eatnow.backend.llmrecommendation.rerank.LocalRecommendationReranker;
 import com.eatnow.backend.llmrecommendation.rerank.RecommendationReranker;
 import com.eatnow.backend.llmrecommendation.vo.LlmCandidateDishVo;
 import com.eatnow.backend.llmrecommendation.vo.LlmRecommendationChatVo;
+import com.eatnow.backend.llmrecommendation.vo.LlmRecommendationItemVo;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
@@ -239,6 +242,161 @@ class LlmRecommendationServiceVectorRecallTest {
     }
 
     @Test
+    void exactOnSaleDishMentionBypassesVectorRecall() {
+        LlmRecommendationProperties properties = enabledRecommendationProperties();
+        VectorProperties vectorProperties = new VectorProperties();
+        vectorProperties.setEnabled(true);
+        RecommendationIntent parsedIntent = RecommendationIntent.builder()
+                .semanticQueryText("鲜虾藜麦轻食碗")
+                .build();
+        LlmCandidateDishVo shrimpBowl = dish(19L);
+        shrimpBowl.setName("鲜虾藜麦轻食碗");
+        shrimpBowl.setStatus("ON_SALE");
+        when(profileService.getOrRefreshProfile(42L, RoleCode.STUDENT.name())).thenReturn(profile());
+        when(intentParser.parse("有鲜虾藜麦轻食碗吗")).thenReturn(parsedIntent);
+        when(mapper.selectMentionedCandidateDishes(eq("有鲜虾藜麦轻食碗吗"), any(), eq(5)))
+                .thenReturn(List.of(shrimpBowl));
+        when(mapper.selectDishImages(any())).thenReturn(List.of());
+        when(mapper.selectDishTags(any())).thenReturn(List.of());
+        LlmRecommendationService service = service(properties, vectorProperties);
+        authenticateStudent();
+
+        LlmRecommendationChatVo response = service.dishChat(request("有鲜虾藜麦轻食碗吗"));
+
+        assertThat(response.getRecommendations())
+                .extracting(LlmRecommendationItemVo::getDishId)
+                .containsExactly(19L);
+        assertThat(response.getReply()).contains("鲜虾藜麦轻食碗");
+        assertThat(reranker.lastRequest).isNull();
+        verify(vectorRecallService, never()).recallWithDiagnostics(any(), any());
+    }
+
+    @Test
+    void exactSoldOutDishMentionReturnsSoldOutMessage() {
+        LlmRecommendationProperties properties = enabledRecommendationProperties();
+        VectorProperties vectorProperties = new VectorProperties();
+        vectorProperties.setEnabled(true);
+        RecommendationIntent parsedIntent = RecommendationIntent.builder()
+                .semanticQueryText("金枪鱼玉米沙拉碗")
+                .build();
+        LlmCandidateDishVo tunaBowl = dish(17L);
+        tunaBowl.setName("金枪鱼玉米沙拉碗");
+        tunaBowl.setStatus("SOLD_OUT");
+        when(profileService.getOrRefreshProfile(42L, RoleCode.STUDENT.name())).thenReturn(profile());
+        when(intentParser.parse("有金枪鱼玉米沙拉碗吗")).thenReturn(parsedIntent);
+        when(mapper.selectMentionedCandidateDishes(eq("有金枪鱼玉米沙拉碗吗"), any(), eq(5)))
+                .thenReturn(List.of(tunaBowl));
+        when(mapper.selectDishImages(any())).thenReturn(List.of());
+        when(mapper.selectDishTags(any())).thenReturn(List.of());
+        LlmRecommendationService service = service(properties, vectorProperties);
+        authenticateStudent();
+
+        LlmRecommendationChatVo response = service.dishChat(request("有金枪鱼玉米沙拉碗吗"));
+
+        assertThat(response.getRecommendations()).isEmpty();
+        assertThat(response.getReply()).contains("金枪鱼玉米沙拉碗").contains("售罄");
+        assertThat(reranker.lastRequest).isNull();
+        verify(vectorRecallService, never()).recallWithDiagnostics(any(), any());
+    }
+
+    @Test
+    void directDishNameMentionCanResolveWithoutModelFoodTerms() {
+        LlmRecommendationProperties properties = enabledRecommendationProperties();
+        VectorProperties vectorProperties = new VectorProperties();
+        vectorProperties.setEnabled(true);
+        RecommendationIntent parsedIntent = RecommendationIntent.builder()
+                .semanticQueryText("鲜虾藜麦轻食碗")
+                .build();
+        LlmCandidateDishVo shrimpBowl = dish(19L);
+        shrimpBowl.setName("鲜虾藜麦轻食碗");
+        shrimpBowl.setStatus("ON_SALE");
+        when(profileService.getOrRefreshProfile(42L, RoleCode.STUDENT.name())).thenReturn(profile());
+        when(intentParser.parse("鲜虾藜麦轻食碗")).thenReturn(parsedIntent);
+        when(mapper.selectMentionedCandidateDishes(eq("鲜虾藜麦轻食碗"), any(), eq(5)))
+                .thenReturn(List.of(shrimpBowl));
+        when(mapper.selectDishImages(any())).thenReturn(List.of());
+        when(mapper.selectDishTags(any())).thenReturn(List.of());
+        LlmRecommendationService service = service(properties, vectorProperties);
+        authenticateStudent();
+
+        LlmRecommendationChatVo response = service.dishChat(request("鲜虾藜麦轻食碗"));
+
+        assertThat(response.getRecommendations())
+                .extracting(LlmRecommendationItemVo::getDishId)
+                .containsExactly(19L);
+        verify(vectorRecallService, never()).recallWithDiagnostics(any(), any());
+    }
+
+    @Test
+    void ingredientOnlyMentionDoesNotBypassVectorRecallWithPartialDishName() {
+        LlmRecommendationProperties properties = enabledRecommendationProperties();
+        VectorProperties vectorProperties = new VectorProperties();
+        vectorProperties.setEnabled(true);
+        RecommendationIntent parsedIntent = RecommendationIntent.builder()
+                .semanticQueryText("牛肉")
+                .foodTerms(new LinkedHashSet<>(List.of("牛肉")))
+                .build();
+        LlmCandidateDishVo beefBowl = dish(3L);
+        beefBowl.setName("牛肉能量碗");
+        beefBowl.setStatus("ON_SALE");
+        when(profileService.getOrRefreshProfile(42L, RoleCode.STUDENT.name())).thenReturn(profile());
+        when(intentParser.parse("有牛肉吗")).thenReturn(parsedIntent);
+        when(preferenceMerger.merge(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(mapper.selectMentionedCandidateDishes(eq("有牛肉吗"), any(), eq(5)))
+                .thenReturn(List.of(beefBowl));
+        when(candidateFilterService.selectAllowedDishIds(any(), any(), eq(500))).thenReturn(List.of(3L));
+        when(vectorRecallService.recallWithDiagnostics(any(), eq(List.of(3L))))
+                .thenReturn(new VectorDishRecallService.RecallResult(List.of(
+                        new VectorDishRecallService.RecalledDish(3L, 0.88)
+                ), false, null));
+        when(mapper.selectCandidateDishesByIds(List.of(3L))).thenReturn(List.of(beefBowl));
+        when(mapper.selectDishImages(any())).thenReturn(List.of());
+        when(mapper.selectDishTags(any())).thenReturn(List.of());
+        LlmRecommendationService service = service(properties, vectorProperties);
+        authenticateStudent();
+
+        service.dishChat(request("有牛肉吗"));
+
+        assertThat(reranker.lastRequest).isNotNull();
+        verify(vectorRecallService).recallWithDiagnostics(any(), eq(List.of(3L)));
+    }
+
+    @Test
+    void successfulVectorRecallOnlyFillsSqlCandidatesUpToSampleSize() {
+        LlmRecommendationProperties properties = enabledRecommendationProperties();
+        properties.setSampleSize(5);
+        VectorProperties vectorProperties = new VectorProperties();
+        vectorProperties.setEnabled(true);
+        RecommendationIntent parsedIntent = RecommendationIntent.builder()
+                .semanticQueryText("chicken")
+                .build();
+        List<Long> allowedDishIds = List.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 10L);
+        List<Long> expectedLoadedDishIds = List.of(7L, 3L, 1L, 2L, 4L);
+        when(profileService.getOrRefreshProfile(42L, RoleCode.STUDENT.name())).thenReturn(profile());
+        when(intentParser.parse("chicken")).thenReturn(parsedIntent);
+        when(preferenceMerger.merge(parsedIntent, profile())).thenReturn(parsedIntent);
+        when(candidateFilterService.selectAllowedDishIds(any(), eq(parsedIntent), eq(500))).thenReturn(allowedDishIds);
+        when(vectorRecallService.recallWithDiagnostics("chicken", allowedDishIds))
+                .thenReturn(new VectorDishRecallService.RecallResult(List.of(
+                        new VectorDishRecallService.RecalledDish(7L, 0.92),
+                        new VectorDishRecallService.RecalledDish(3L, 0.88)
+                ), false, null));
+        when(mapper.selectCandidateDishesByIds(expectedLoadedDishIds))
+                .thenReturn(expectedLoadedDishIds.stream().map(this::dish).toList());
+        when(mapper.selectDishImages(any())).thenReturn(List.of());
+        when(mapper.selectDishTags(any())).thenReturn(List.of());
+        LlmRecommendationService service = service(properties, vectorProperties);
+        authenticateStudent();
+
+        service.dishChat(request("chicken"));
+
+        verify(mapper).selectCandidateDishesByIds(expectedLoadedDishIds);
+        assertThat(reranker.lastRequest.candidates())
+                .extracting(LlmCandidateDishVo::getDishId)
+                .containsExactlyInAnyOrderElementsOf(expectedLoadedDishIds);
+    }
+
+    @Test
     void logsRecommendationObservationMetrics() {
         LlmRecommendationProperties properties = enabledRecommendationProperties();
         VectorProperties vectorProperties = new VectorProperties();
@@ -366,6 +524,135 @@ class LlmRecommendationServiceVectorRecallTest {
         verify(candidateFilterService, never()).selectProtectedDishIds(any(), any(), any(), anyInt());
     }
 
+    @Test
+    void passesConversationStateProfileAndHistoryToContextualIntentAnalyzer() {
+        LlmRecommendationProperties properties = enabledRecommendationProperties();
+        properties.setMongoEnabled(true);
+        VectorProperties vectorProperties = new VectorProperties();
+        vectorProperties.setEnabled(true);
+        LlmUserProfile profile = profile();
+        profile.setSummary("Taste preferences: 辣.");
+        profile.setLongTermMemory("用户以前偏好辣口");
+        ContextCapturingIntentAnalyzer contextualAnalyzer = new ContextCapturingIntentAnalyzer(
+                RecommendationIntent.builder()
+                        .semanticQueryText("牛肉 清淡 不辣")
+                        .foodTerms(new LinkedHashSet<>(List.of("牛肉")))
+                        .spiceConstraint(RecommendationIntent.SpiceConstraint.NO_SPICY)
+                        .build()
+        );
+        MongoRecommendationStore store = mock(MongoRecommendationStore.class);
+        MongoRecommendationStore.ConversationDocument conversation = new MongoRecommendationStore.ConversationDocument();
+        conversation.setId("conv-context");
+        conversation.setUserId(42L);
+        conversation.setRole(RoleCode.STUDENT.name());
+        conversation.setMessages(new ArrayList<>(List.of(
+                new MongoRecommendationStore.MessageDocument("user", "那就牛肉清淡一点", java.time.LocalDateTime.now()),
+                new MongoRecommendationStore.MessageDocument("assistant", "你想要辣的还是不辣的？", java.time.LocalDateTime.now())
+        )));
+        ConversationIntentState state = new ConversationIntentState();
+        state.setSemanticQueryText("牛肉 清淡");
+        state.setExplicitFoodTerms(new LinkedHashSet<>(List.of("牛肉")));
+        state.setTasteHints(new LinkedHashSet<>(List.of("清淡")));
+        conversation.setIntentState(state);
+
+        when(store.findConversation("conv-context", 42L, RoleCode.STUDENT.name())).thenReturn(Optional.of(conversation));
+        when(profileService.getOrRefreshProfile(42L, RoleCode.STUDENT.name())).thenReturn(profile);
+        when(preferenceMerger.merge(any(), eq(profile))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(candidateFilterService.selectAllowedDishIds(any(), any(), eq(500))).thenReturn(List.of(3L));
+        when(candidateFilterService.selectProtectedDishIds(any(), any(), any(), eq(80))).thenReturn(List.of(3L));
+        when(vectorRecallService.recallWithDiagnostics("牛肉 清淡 不辣", List.of(3L)))
+                .thenReturn(new VectorDishRecallService.RecallResult(List.of(
+                        new VectorDishRecallService.RecalledDish(3L, 0.9)
+                ), false, null));
+        when(mapper.selectCandidateDishesByIds(List.of(3L))).thenReturn(List.of(dish(3L)));
+        when(mapper.selectDishImages(any())).thenReturn(List.of());
+        when(mapper.selectDishTags(any())).thenReturn(List.of());
+        LlmRecommendationService service = service(properties, vectorProperties, store, contextualAnalyzer);
+        authenticateStudent();
+
+        LlmRecommendationChatRequest request = request("只要不辣一种口味");
+        request.setConversationId("conv-context");
+        service.dishChat(request);
+
+        assertThat(contextualAnalyzer.lastMessage).isEqualTo("只要不辣一种口味");
+        assertThat(contextualAnalyzer.lastContext).isNotNull();
+        assertThat(contextualAnalyzer.lastContext.conversationIntentState()).isSameAs(state);
+        assertThat(contextualAnalyzer.lastContext.profile()).isSameAs(profile);
+        assertThat(contextualAnalyzer.lastContext.conversationHistory())
+                .contains("user: 那就牛肉清淡一点", "assistant: 你想要辣的还是不辣的？");
+        assertThat(contextualAnalyzer.lastContext.recommendationRequested()).isFalse();
+    }
+
+    @Test
+    void cleanCommandMarksConversationToIgnorePresetUserProfile() {
+        LlmRecommendationProperties properties = enabledRecommendationProperties();
+        properties.setMongoEnabled(true);
+        VectorProperties vectorProperties = new VectorProperties();
+        MongoRecommendationStore store = mock(MongoRecommendationStore.class);
+        when(store.findConversation("conv-clean", 42L, RoleCode.STUDENT.name())).thenReturn(Optional.empty());
+        LlmRecommendationService service = service(properties, vectorProperties, store);
+        authenticateStudent();
+
+        LlmRecommendationChatRequest request = request("/clean");
+        request.setConversationId("conv-clean");
+        LlmRecommendationChatVo response = service.dishChat(request);
+
+        assertThat(response.getConversationId()).isEqualTo("conv-clean");
+        assertThat(response.getAction()).isEqualTo("CLEAN");
+        assertThat(response.getReply()).contains("已切换");
+        verify(profileService, never()).getOrRefreshProfile(any(), any());
+        assertThat(reranker.lastRequest).isNull();
+        verify(store).saveConversation(org.mockito.ArgumentMatchers.argThat(saved ->
+                saved.isProfileMemoryDisabled()
+                        && saved.getMessages().stream().anyMatch(message -> "/clean".equals(message.getContent()))
+        ));
+    }
+
+    @Test
+    void cleanedConversationContinuesNormalFlowWithBlankUserProfile() {
+        LlmRecommendationProperties properties = enabledRecommendationProperties();
+        properties.setMongoEnabled(true);
+        VectorProperties vectorProperties = new VectorProperties();
+        vectorProperties.setEnabled(false);
+        MongoRecommendationStore store = mock(MongoRecommendationStore.class);
+        MongoRecommendationStore.ConversationDocument conversation = new MongoRecommendationStore.ConversationDocument();
+        conversation.setId("conv-clean");
+        conversation.setUserId(42L);
+        conversation.setRole(RoleCode.STUDENT.name());
+        conversation.setProfileMemoryDisabled(true);
+        conversation.setMessages(new ArrayList<>(List.of(
+                new MongoRecommendationStore.MessageDocument("user", "/clean", java.time.LocalDateTime.now())
+        )));
+        RecommendationIntent parsedIntent = RecommendationIntent.builder()
+                .semanticQueryText("recommend chicken")
+                .build();
+
+        when(store.findConversation("conv-clean", 42L, RoleCode.STUDENT.name())).thenReturn(Optional.of(conversation));
+        when(intentParser.parse("recommend chicken")).thenReturn(parsedIntent);
+        when(preferenceMerger.merge(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(mapper.selectAvailableCandidateDishes(any(), eq(80))).thenReturn(List.of(dish(5L)));
+        when(mapper.selectPopularCandidateDishes(anyInt())).thenReturn(List.of());
+        when(mapper.selectDishImages(any())).thenReturn(List.of());
+        when(mapper.selectDishTags(any())).thenReturn(List.of());
+        LlmRecommendationService service = service(properties, vectorProperties, store);
+        authenticateStudent();
+
+        LlmRecommendationChatRequest request = request("recommend chicken");
+        request.setConversationId("conv-clean");
+        LlmRecommendationChatVo response = service.dishChat(request);
+
+        verify(profileService, never()).getOrRefreshProfile(any(), any());
+        assertThat(reranker.lastRequest.profile().getUserId()).isEqualTo(42L);
+        assertThat(reranker.lastRequest.profile().getLongTermMemory()).isNull();
+        assertThat(reranker.lastRequest.profile().getShortTermMemory()).isNull();
+        assertThat(reranker.lastRequest.profile().getExplicitTasteTags()).isEmpty();
+        assertThat(reranker.lastRequest.profile().getAvoidTags()).isEmpty();
+        assertThat(response.getRecommendations()).extracting(LlmRecommendationItemVo::getDishId).containsExactly(5L);
+        assertThat(response.getMemoryUpdated()).isFalse();
+        verify(profileService, never()).saveProfile(any());
+        verify(store).saveConversation(org.mockito.ArgumentMatchers.argThat(saved -> saved.isProfileMemoryDisabled()));
+    }
+
     private LlmRecommendationService service(LlmRecommendationProperties properties, VectorProperties vectorProperties) {
         return new LlmRecommendationService(
                 properties,
@@ -381,6 +668,31 @@ class LlmRecommendationServiceVectorRecallTest {
                 candidateFilterService,
                 vectorRecallService,
                 mockMongoProvider()
+        );
+    }
+
+    private LlmRecommendationService service(
+            LlmRecommendationProperties properties,
+            VectorProperties vectorProperties,
+            MongoRecommendationStore mongoStore,
+            RecommendationIntentAnalyzer analyzer
+    ) {
+        ObjectProvider<MongoRecommendationStore> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(mongoStore);
+        return new LlmRecommendationService(
+                properties,
+                vectorProperties,
+                mapper,
+                profileService,
+                scoringService,
+                diversitySampler,
+                reranker,
+                analyzer,
+                preferenceMerger,
+                new ConversationIntentMerger(),
+                candidateFilterService,
+                vectorRecallService,
+                provider
         );
     }
 
@@ -478,6 +790,30 @@ class LlmRecommendationServiceVectorRecallTest {
                     null,
                     List.of()
             );
+        }
+    }
+
+    private static class ContextCapturingIntentAnalyzer implements ContextualRecommendationIntentAnalyzer {
+
+        private final RecommendationIntent intent;
+        private String lastMessage;
+        private Context lastContext;
+
+        private ContextCapturingIntentAnalyzer(RecommendationIntent intent) {
+            this.intent = intent;
+        }
+
+        @Override
+        public RecommendationIntent parse(String message) {
+            this.lastMessage = message;
+            return intent;
+        }
+
+        @Override
+        public RecommendationIntent parse(String message, Context context) {
+            this.lastMessage = message;
+            this.lastContext = context;
+            return intent;
         }
     }
 }

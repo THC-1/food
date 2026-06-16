@@ -18,4 +18,13 @@ class DishListVoTest {
         assertThat(dish.getStallName()).isEqualTo("晚安店");
         assertThat(dish.getMerchantName()).isEqualTo("重庆辣子鸡");
     }
+
+    @Test
+    void carriesCoverImageUrlForListCards() {
+        DishListVo dish = new DishListVo();
+
+        dish.setCoverImageUrl("/api/v1/assets/preview/dish/20260506/example.png");
+
+        assertThat(dish.getCoverImageUrl()).isEqualTo("/api/v1/assets/preview/dish/20260506/example.png");
+    }
 }

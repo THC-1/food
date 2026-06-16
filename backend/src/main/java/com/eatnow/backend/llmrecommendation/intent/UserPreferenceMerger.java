@@ -26,7 +26,7 @@ public class UserPreferenceMerger {
         if (merged.getMaxPrice() == null) {
             merged.setMaxPrice(profile.getMaxPrice());
         }
-        if (merged.getTasteHints().isEmpty()) {
+        if (merged.getTasteHints().isEmpty() && merged.getSpiceConstraint() == null) {
             mergeProfileTasteHints(merged, profile.getExplicitTasteTags());
         }
         mergeProfileAvoidTags(merged, profile.getAvoidTags());

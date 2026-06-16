@@ -37,4 +37,12 @@ class RecommendationIntentParserTest {
         assertThat(intent.getTasteHints()).contains("酸甜", "开胃");
         assertThat(intent.getSemanticQueryText()).contains("没胃口", "酸甜", "开胃");
     }
+
+    @Test
+    void parsesBuLaAsNoSpicyInsteadOfPositiveSpicyTaste() {
+        RecommendationIntent intent = parser.parse("只要不辣一种口味");
+
+        assertThat(intent.getSpiceConstraint()).isEqualTo(RecommendationIntent.SpiceConstraint.NO_SPICY);
+        assertThat(intent.getTasteHints()).doesNotContain("辣");
+    }
 }

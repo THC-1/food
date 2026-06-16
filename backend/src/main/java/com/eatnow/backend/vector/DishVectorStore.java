@@ -20,6 +20,10 @@ public interface DishVectorStore {
     default void deleteByDishIds(List<Long> dishIds) {
     }
 
+    default int countIndexedDishVectors() {
+        return 0;
+    }
+
     List<DishVectorSearchResult> search(double[] vector, int limit, Double minScore);
 
     default List<DishVectorSearchResult> search(

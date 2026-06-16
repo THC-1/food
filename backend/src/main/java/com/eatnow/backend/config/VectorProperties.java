@@ -19,10 +19,10 @@ public class VectorProperties {
     private boolean fallbackToSqlOnFailure = true;
 
     @Min(1)
-    private int searchTopK = 50;
+    private int searchTopK = 8;
 
     @DecimalMin("0.0")
-    private BigDecimal minScore = new BigDecimal("0.35");
+    private BigDecimal minScore = new BigDecimal("0.50");
 
     @Min(1)
     private int filteredCandidateLimit = 500;

@@ -47,6 +47,16 @@ public class DishCandidateFilterService {
     }
 
     private DishCandidateFilter toFilter(LlmRecommendationConstraints constraints, RecommendationIntent intent) {
+        List<String> dietaryExclusions = intent == null || intent.getDietaryExclusions() == null
+                ? new ArrayList<>()
+                : new ArrayList<>(intent.getDietaryExclusions().stream()
+                .filter(StringUtils::hasText)
+                .distinct()
+                .toList());
+        if (intent != null && intent.getSpiceConstraint() == RecommendationIntent.SpiceConstraint.NO_SPICY
+                && !dietaryExclusions.contains("辣")) {
+            dietaryExclusions.add("辣");
+        }
         return DishCandidateFilter.builder()
                 .canteenId(constraints == null ? null : constraints.getCanteenId())
                 .categoryId(constraints == null ? null : constraints.getCategoryId())
@@ -57,12 +67,7 @@ public class DishCandidateFilterService {
                         constraints == null ? null : constraints.getMinPrice()))
                 .maxPrice(firstNonNull(intent == null ? null : intent.getMaxPrice(),
                         constraints == null ? null : constraints.getMaxPrice()))
-                .dietaryExclusions(intent == null || intent.getDietaryExclusions() == null
-                        ? Collections.emptyList()
-                        : intent.getDietaryExclusions().stream()
-                        .filter(StringUtils::hasText)
-                        .distinct()
-                        .toList())
+                .dietaryExclusions(dietaryExclusions)
                 .build();
     }
 

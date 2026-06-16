@@ -8,6 +8,7 @@ import com.eatnow.backend.merchant.mapper.MerchantMapper;
 import com.eatnow.backend.merchant.mapper.MerchantSettlementAccountMapper;
 import com.eatnow.backend.merchant.mapper.MerchantSettlementLedgerMapper;
 import com.eatnow.backend.order.entity.MealOrder;
+import com.eatnow.backend.order.mapper.OrderMapper;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -27,8 +28,9 @@ class MerchantSettlementServiceTest {
     private final MerchantSettlementAccountMapper accountMapper = mock(MerchantSettlementAccountMapper.class);
     private final MerchantSettlementLedgerMapper ledgerMapper = mock(MerchantSettlementLedgerMapper.class);
     private final MerchantMapper merchantMapper = mock(MerchantMapper.class);
+    private final OrderMapper orderMapper = mock(OrderMapper.class);
     private final MerchantSettlementService merchantSettlementService =
-            new MerchantSettlementService(accountMapper, ledgerMapper, merchantMapper);
+            new MerchantSettlementService(accountMapper, ledgerMapper, merchantMapper, orderMapper);
 
     @BeforeAll
     static void initTableInfo() {

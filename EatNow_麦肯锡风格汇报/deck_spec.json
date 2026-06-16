@@ -1,0 +1,270 @@
+{
+  "deck_name": "EatNow_麦肯锡风格汇报",
+  "language": "Chinese",
+  "goal": "为 EatNow 校园餐饮项目制作麦肯锡风格汇报 PPT，覆盖项目整体能力，并重点说明智能推荐流程和多数据库安排。",
+  "deck_context": {
+    "source_summary": "EatNow 是一个校园餐饮平台，包含学生小程序、商户端、管理后台和 Spring Boot 后端。系统覆盖菜品浏览、订单支付、收藏评价、吃单、抽签、分享帖、优惠券积分、商户结算、反馈改进、智能推荐和向量索引。推荐链路结合 MySQL 业务规则、MongoDB 会话与画像、Qdrant 语义召回、DeepSeek 兼容 LLM 重排，以及阿里云 DashScope Embedding。",
+    "core_claim": "EatNow 已从校园点餐工具升级为由业务数据、智能推荐、互动增长和运营分析共同驱动的智能餐饮运营平台。",
+    "canonical_terms": [
+      "EatNow",
+      "MySQL",
+      "MongoDB",
+      "Qdrant",
+      "RustFS",
+      "Spring Boot",
+      "微信小程序",
+      "Vue 管理后台",
+      "LLM 推荐",
+      "向量召回",
+      "抽签",
+      "分享帖"
+    ]
+  },
+  "selected_image_backend": "built-in image tool",
+  "max_concurrent_slides": 6,
+  "sample_generation_method": {
+    "backend_used": "built-in image tool",
+    "tool_name": "image_gen",
+    "mode": "generate",
+    "prompt_source": "approved sample prompt for Slide 5",
+    "size": "16:9 landscape",
+    "quality": "built-in default",
+    "approved_sample_path": "D:/Java_study/EatNow/EatNow_麦肯锡风格汇报/origin_image/slide_05.png",
+    "input_context_preparation": "No required source images. Approved sample slide is used as style reference only.",
+    "handoff_rule": "Use the same built-in image_gen generate path; return a blocker if unavailable."
+  },
+  "style": {
+    "name": "麦肯锡风格咨询汇报",
+    "visual_direction": "Premium McKinsey-style executive consulting deck: conclusion-first titles, white and pale cool gray canvas, precise Swiss grid, thin blue-gray hairlines, controlled data diagrams, restrained red accent for one key conclusion, high clarity and boardroom-ready restraint.",
+    "color_palette": "White, off-white, pale cool gray #F6F8FA, ink blue-gray #243447, slate gray #475569, light border gray #D8DEE8, restrained steel blue, very small muted red accent only for key result.",
+    "typography": "Modern restrained consulting-report typography. Use clear Simplified Chinese titles, short labels, sparse English micro labels, no long paragraphs. Chinese text must be accurate and readable.",
+    "texture_and_finish": "Flat editorial report style, subtle paper grain, precise grid, thin connectors, no gradients or decorative blobs.",
+    "deck_consistency": "Keep the same palette, typography, line language, spacing discipline and consulting mood; vary layouts by slide role."
+  },
+  "approved_style_reference": {
+    "path": "D:/Java_study/EatNow/EatNow_麦肯锡风格汇报/origin_image/slide_05.png",
+    "role": "approved sample slide style reference",
+    "fidelity": "match style only; do not copy layout or content"
+  },
+  "slides": [
+    {
+      "number": 1,
+      "title": "EatNow 项目总览",
+      "role": "cover",
+      "intent": "用一句话建立项目定位，并呈现四个能力域。",
+      "key_points": [
+        "校园餐饮智能运营平台",
+        "学生端、商户端、管理后台、后端服务协同",
+        "智能推荐 + 抽签决策 + 分享互动 + 数据闭环"
+      ],
+      "layout": {
+        "composition": "cover page with large engineered EatNow wordmark, small Chinese title system, four-quadrant capability map on the right."
+      },
+      "visual_elements": {
+        "main_visual": "architectural typography plus four-quadrant business map"
+      }
+    },
+    {
+      "number": 2,
+      "title": "项目解决的问题与业务场景",
+      "role": "business context",
+      "intent": "说明学生、商户、管理者三类角色的痛点和平台价值。",
+      "key_points": [
+        "学生：降低吃什么的决策成本",
+        "商户：提升菜品运营与反馈响应效率",
+        "管理：统一治理用户、商户、菜品与评价",
+        "平台：沉淀偏好、行为、交易与语义数据"
+      ],
+      "layout": {
+        "composition": "three swimlanes for Student, Merchant, Admin, converging into a data feedback layer."
+      },
+      "visual_elements": {
+        "main_visual": "stakeholder swimlane with data return arrows"
+      }
+    },
+    {
+      "number": 3,
+      "title": "系统总体架构",
+      "role": "architecture",
+      "intent": "展示端侧、服务层、数据层和外部能力的完整技术架构。",
+      "key_points": [
+        "微信小程序 + Vue 管理后台",
+        "Spring Boot 3 + MyBatis-Plus + JWT",
+        "MySQL / MongoDB / Qdrant / RustFS",
+        "微信登录支付、DeepSeek、DashScope Embedding"
+      ],
+      "layout": {
+        "composition": "four-layer architecture diagram from clients to backend services to data stores to external services."
+      },
+      "visual_elements": {
+        "main_visual": "layered system architecture with thin connectors"
+      }
+    },
+    {
+      "number": 4,
+      "title": "功能模块全景",
+      "role": "module overview",
+      "intent": "简要覆盖项目其他功能，形成完整项目认知。",
+      "key_points": [
+        "用户与权限",
+        "餐饮主数据",
+        "互动增长：收藏、评价、吃单、抽签、分享帖",
+        "交易闭环：订单、支付、优惠券、结算",
+        "智能能力：推荐、向量、商户日报"
+      ],
+      "layout": {
+        "composition": "module matrix, rows are capability domains, columns are Student, Merchant, Admin, Platform."
+      },
+      "visual_elements": {
+        "main_visual": "structured capability matrix, no icon clutter"
+      }
+    },
+    {
+      "number": 5,
+      "title": "智能推荐的端到端流程",
+      "role": "process",
+      "intent": "Approved sample slide; explain the recommendation pipeline.",
+      "key_points": [
+        "用户输入 -> 意图解析 -> 状态合并",
+        "MySQL 硬过滤 + Qdrant 语义召回",
+        "规则评分、多样性采样、LLM/本地重排",
+        "结果返回并沉淀会话与画像"
+      ],
+      "layout": {
+        "composition": "approved sample horizontal pipeline"
+      },
+      "visual_elements": {
+        "main_visual": "approved sample slide"
+      },
+      "sample_approved": true,
+      "approved_sample": true
+    },
+    {
+      "number": 6,
+      "title": "懂语义，也守规则",
+      "role": "mechanism",
+      "intent": "说明推荐系统如何平衡语义召回和业务约束。",
+      "key_points": [
+        "Qdrant 负责语义召回，不直接决定最终推荐",
+        "MySQL 负责在售、营业、价格、标签、忌口等硬约束",
+        "protectedDishIds 保护明确点名的菜品意图",
+        "Embedding 或 Qdrant 失败时回退 SQL 候选"
+      ],
+      "layout": {
+        "composition": "dual-engine decision map: business rules boundary on left, semantic recall on right, reranking layer in center."
+      },
+      "visual_elements": {
+        "main_visual": "two-engine governance diagram with central rerank gate"
+      }
+    },
+    {
+      "number": 7,
+      "title": "多轮对话与用户记忆机制",
+      "role": "data loop",
+      "intent": "说明 MongoDB 会话状态与 MySQL 用户画像如何共同支撑连续推荐。",
+      "key_points": [
+        "MongoDB 保存会话、摘要、意图状态和最近推荐",
+        "MySQL 聚合收藏、吃过、高分评价、标签、分类、食堂权重",
+        "长短期记忆写入 user_preference 与 Mongo profile cache",
+        "/clean 支持单次会话关闭画像记忆"
+      ],
+      "layout": {
+        "composition": "two-layer memory architecture: real-time conversation memory and stable user profile."
+      },
+      "visual_elements": {
+        "main_visual": "memory stack with arrows from behavior signals to recommendation output"
+      }
+    },
+    {
+      "number": 8,
+      "title": "多数据库安排与职责边界",
+      "role": "database architecture",
+      "intent": "重点解释为什么使用多种数据库，以及各自职责。",
+      "key_points": [
+        "MySQL：交易与关系型主数据",
+        "MongoDB：LLM 上下文、画像缓存、商户日报快照",
+        "Qdrant：菜品语义向量检索",
+        "RustFS：菜品、评价、分享帖图片资产"
+      ],
+      "layout": {
+        "composition": "database responsibility map divided into four zones: transaction, context, semantic search, asset storage."
+      },
+      "visual_elements": {
+        "main_visual": "four-zone data responsibility map with clear ownership labels"
+      }
+    },
+    {
+      "number": 9,
+      "title": "向量库索引与同步策略",
+      "role": "technical deep dive",
+      "intent": "说明菜品从 MySQL 到 Qdrant 的向量化生命周期。",
+      "key_points": [
+        "菜品名、分类、描述、标签拼接为 vectorText",
+        "DashScope text-embedding-v4 生成 1024 维向量",
+        "Qdrant collection：eatnow_dishes，Cosine 距离",
+        "管理端支持 rebuild、preview、status 与单菜品同步"
+      ],
+      "layout": {
+        "composition": "index lifecycle diagram from MySQL dish rows to text building to embedding to Qdrant upsert/delete to status monitoring."
+      },
+      "visual_elements": {
+        "main_visual": "vector indexing lifecycle with status checkpoints"
+      }
+    },
+    {
+      "number": 10,
+      "title": "抽签与分享驱动的互动增长闭环",
+      "role": "growth loop",
+      "intent": "补充介绍抽签和分享功能，并说明它们如何反哺推荐。",
+      "key_points": [
+        "抽签支持 RANDOM / CONDITION / FAVORITE",
+        "抽签池统一承载商户菜品和学生分享帖",
+        "ACCEPT / SKIP / FAVORITE 记录后续动作",
+        "分享帖支持图片、标签、浏览、点赞、收藏和加入抽签池",
+        "互动数据反哺排行榜、用户画像和智能推荐"
+      ],
+      "layout": {
+        "composition": "growth flywheel with five steps and one data feedback arrow."
+      },
+      "visual_elements": {
+        "main_visual": "consulting-style growth flywheel: share, draw, action, preference, recommendation"
+      }
+    },
+    {
+      "number": 11,
+      "title": "后台管理、商户运营与可靠性设计",
+      "role": "operations and reliability",
+      "intent": "将后台管理、商户运营和技术可靠性放在一页总结。",
+      "key_points": [
+        "管理后台：用户、食堂、档口、菜品、评论、商户申请、向量状态",
+        "商户端：菜品运营、推荐位、反馈改进、结算账户与流水",
+        "权限隔离：学生、商户、管理员分权访问",
+        "容错观测：LLM、MongoDB、Embedding、Qdrant 均有降级或日志"
+      ],
+      "layout": {
+        "composition": "four capability blocks around a central operating model spine."
+      },
+      "visual_elements": {
+        "main_visual": "operating model map with governance, merchant ops, security, observability"
+      }
+    },
+    {
+      "number": 12,
+      "title": "总结与下一步优化方向",
+      "role": "summary and roadmap",
+      "intent": "收束项目价值，并提出后续优化路线。",
+      "key_points": [
+        "已形成业务交易数据 + 语义推荐能力 + 运营反馈闭环",
+        "推荐架构可解释、可降级、可持续学习",
+        "下一步：推荐评估、A/B 测试、商户洞察、索引自动化",
+        "目标：智能餐饮运营平台"
+      ],
+      "layout": {
+        "composition": "three-stage roadmap: current capability, near-term optimization, mid-term evolution."
+      },
+      "visual_elements": {
+        "main_visual": "clean executive roadmap with final red-accent destination"
+      }
+    }
+  ]
+}

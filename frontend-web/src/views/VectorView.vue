@@ -1,25 +1,25 @@
 <script setup>
 import { onMounted, ref } from 'vue'
-import { RefreshCw, Search, Sparkles } from 'lucide-vue-next'
+import { RefreshCw, Sparkles } from 'lucide-vue-next'
 import LoadingState from '@/components/LoadingState.vue'
 import PageShell from '@/components/PageShell.vue'
 import { api, ApiError } from '@/services/api'
 
 const loading = ref(false)
-const previewLoading = ref(false)
+const statusLoading = ref(false)
 const error = ref('')
-const preview = ref(null)
+const status = ref(null)
 const result = ref(null)
 
-async function loadPreview() {
-  previewLoading.value = true
+async function loadStatus() {
+  statusLoading.value = true
   error.value = ''
   try {
-    preview.value = await api.vectorRebuildPreview()
+    status.value = await api.vectorStatus()
   } catch (exception) {
     error.value = exception.message
   } finally {
-    previewLoading.value = false
+    statusLoading.value = false
   }
 }
 
@@ -29,7 +29,7 @@ async function rebuild() {
   result.value = null
   try {
     result.value = await api.vectorRebuild()
-    await loadPreview()
+    await loadStatus()
   } catch (exception) {
     error.value = exception instanceof ApiError ? exception.message : exception.message
   } finally {
@@ -37,18 +37,18 @@ async function rebuild() {
   }
 }
 
-onMounted(loadPreview)
+onMounted(loadStatus)
 </script>
 
 <template>
   <PageShell
     title="向量索引"
-    description="查看当前可索引菜品数量，并手动触发一次全量重建。"
+    description="查看当前菜品向量数据，自动同步新上架菜品，并可手动触发一次全量重建。"
   >
     <template #actions>
-      <button class="secondary-button" type="button" :disabled="previewLoading" @click="loadPreview">
-        <Search :size="16" />
-        刷新预览
+      <button class="secondary-button" type="button" :disabled="statusLoading" @click="loadStatus">
+        <RefreshCw :size="16" />
+        刷新数据
       </button>
       <button class="primary-button" type="button" :disabled="loading" @click="rebuild">
         <Sparkles :size="16" />
@@ -56,7 +56,7 @@ onMounted(loadPreview)
       </button>
     </template>
 
-    <LoadingState :loading="previewLoading" :error="error">
+    <LoadingState :loading="statusLoading" :error="error">
       <div class="vector-layout">
         <section class="panel-card vector-summary">
           <div class="panel-title">
@@ -65,8 +65,16 @@ onMounted(loadPreview)
           </div>
           <div class="vector-metrics">
             <article>
-              <strong>{{ preview?.indexableCount ?? 0 }}</strong>
+              <strong>{{ status?.indexableCount ?? 0 }}</strong>
               <span>可索引菜品</span>
+            </article>
+            <article>
+              <strong>{{ status?.indexedCount ?? 0 }}</strong>
+              <span>已入库向量</span>
+            </article>
+            <article>
+              <strong>{{ status?.pendingCount ?? 0 }}</strong>
+              <span>待同步差值</span>
             </article>
             <article>
               <strong>{{ result?.indexedCount ?? 0 }}</strong>

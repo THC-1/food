@@ -16,6 +16,7 @@ import com.eatnow.backend.merchant.vo.SettlementLedgerVo;
 import com.eatnow.backend.order.entity.MealOrder;
 import com.eatnow.backend.order.mapper.OrderMapper;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +26,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.regex.Pattern;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class MerchantSettlementService {
@@ -116,14 +118,32 @@ public class MerchantSettlementService {
     public void processWechatNotification(Long merchantId, BigDecimal amount,
                                            String transactionNo, LocalDateTime transactedAt,
                                            String remark) {
+        log.info("Wechat notify: merchantId={}, amount={}, txnNo={}, remark={}",
+                merchantId, amount, transactionNo, remark);
         MerchantSettlementLedger existing = ledgerMapper.selectOne(
                 new LambdaQueryWrapper<MerchantSettlementLedger>()
                         .eq(MerchantSettlementLedger::getTransactionNo, transactionNo));
         if (existing != null) {
-            throw new BusinessException(HttpStatus.CONFLICT, "Transaction already processed");
+            if (existing.getOrderId() != null && existing.getOrderId() > 0) {
+                throw new BusinessException(HttpStatus.CONFLICT, "Transaction already processed");
+            }
+            // Previous entry was unmatched cash (orderId=0), revert balance and remove it
+            accountMapper.update(null,
+                    new LambdaUpdateWrapper<MerchantSettlementAccount>()
+                            .eq(MerchantSettlementAccount::getMerchantId, merchantId)
+                            .setSql("available_balance = available_balance - " + existing.getAmount().toPlainString())
+                            .setSql("total_settled_amount = total_settled_amount - " + existing.getAmount().toPlainString())
+            );
+            ledgerMapper.deleteById(existing.getId());
         }
 
-        MealOrder matchedOrder = matchOrderByRemark(merchantId, remark);
+        MealOrder matchedOrder = matchOrderByRemark(remark);
+        log.info("matchOrderByRemark result: {}", matchedOrder != null ? matchedOrder.getOrderNo() : "null");
+
+        if (matchedOrder != null && (amount == null || amount.compareTo(matchedOrder.getPayAmount()) < 0)) {
+            log.info("Amount check failed: paid={}, expected={}", amount, matchedOrder.getPayAmount());
+            matchedOrder = null;
+        }
 
         if (matchedOrder != null) {
             orderMapper.update(null,
@@ -139,7 +159,7 @@ public class MerchantSettlementService {
             );
 
             MerchantSettlementLedger ledger = new MerchantSettlementLedger();
-            ledger.setMerchantId(merchantId);
+            ledger.setMerchantId(matchedOrder.getMerchantId());
             ledger.setOrderId(matchedOrder.getId());
             ledger.setTransactionNo(transactionNo);
             ledger.setSettlementType("WECHAT_NOTIFY");
@@ -185,17 +205,17 @@ public class MerchantSettlementService {
         ledgerMapper.insert(ledger);
     }
 
-    private MealOrder matchOrderByRemark(Long merchantId, String remark) {
+    private MealOrder matchOrderByRemark(String remark) {
         if (remark == null || remark.isBlank()) {
             return null;
         }
         java.util.regex.Matcher matcher = ORDER_NO_PATTERN.matcher(remark);
         while (matcher.find()) {
             String orderNo = matcher.group();
+            // Match by globally-unique orderNo, no merchantId filter needed
             MealOrder order = orderMapper.selectOne(
                     new LambdaQueryWrapper<MealOrder>()
                             .eq(MealOrder::getOrderNo, orderNo)
-                            .eq(MealOrder::getMerchantId, merchantId)
                             .eq(MealOrder::getOrderStatus, ORDER_STATUS_WAITING_PAY)
                             .eq(MealOrder::getPayStatus, PAY_STATUS_UNPAID)
                             .last("LIMIT 1")

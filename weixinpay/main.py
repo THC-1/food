@@ -112,7 +112,8 @@ def main():
             time.sleep(scan_interval)
             continue
 
-        dedup_key = payment.get("transactionNo") or payment.get("orderNo")
+        txn = payment.get("transactionNo")
+        dedup_key = txn if txn else f"{payment.get('orderNo', 'UNKNOWN')}_{int(time.time())}"
         if not dedup_key or dedup_key in processed:
             time.sleep(scan_interval)
             continue

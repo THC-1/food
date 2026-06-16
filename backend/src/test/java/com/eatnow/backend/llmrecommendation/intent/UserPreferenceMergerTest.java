@@ -80,4 +80,17 @@ class UserPreferenceMergerTest {
         assertThat(merged.getDietaryExclusions()).containsExactly("牛肉", "香菜");
         assertThat(merged.getTasteHints()).contains("清淡");
     }
+
+    @Test
+    void currentNoSpicyConstraintBlocksProfileSpicyTasteHint() {
+        RecommendationIntent currentIntent = parser.parse("不要辣");
+        LlmUserProfile profile = LlmUserProfile.builder()
+                .explicitTasteTags(new LinkedHashSet<>(Set.of("辣", "重口")))
+                .build();
+
+        RecommendationIntent merged = merger.merge(currentIntent, profile);
+
+        assertThat(merged.getSpiceConstraint()).isEqualTo(RecommendationIntent.SpiceConstraint.NO_SPICY);
+        assertThat(merged.getTasteHints()).isEmpty();
+    }
 }

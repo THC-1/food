@@ -12,3 +12,10 @@ test('AI recommendation card student action enters order flow', () => {
   assert.match(aiRecommendPage, /goOrder\(dish\)\s*{[\s\S]*\/pages\/order-confirm\/index\?dishId=\$\{dish\.dishId\}/)
   assert.doesNotMatch(aiRecommendPage, /@tap\.stop="wantEat\(dish\)"/)
 })
+
+test('AI recommendation chat messages survive page navigation within the app session', () => {
+  assert.match(aiRecommendPage, /const MESSAGES_KEY = 'eatnow_ai_messages'/)
+  assert.match(aiRecommendPage, /this\.restoreSessionMessages\(\)/)
+  assert.match(aiRecommendPage, /this\.saveSessionMessages\(\)/)
+  assert.match(aiRecommendPage, /getApp\(\)\.globalData/)
+})

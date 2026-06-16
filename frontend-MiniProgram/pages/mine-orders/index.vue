@@ -19,6 +19,15 @@
           <text class="history-price">¥{{ order.payAmount }}</text>
           <text class="order-status">{{ orderStatusText(order) }}</text>
           <text v-if="order.takeNo" class="take-no">取餐码 {{ order.takeNo }}</text>
+          <button
+            v-if="canCancelOrder(order)"
+            class="cancel-order-btn"
+            :loading="cancellingOrderId === order.id"
+            :disabled="cancellingOrderId === order.id"
+            @tap.stop="cancelOrderFromList(order)"
+          >
+            取消订单
+          </button>
         </view>
       </view>
       <view v-if="!filteredOrders.length" class="empty">还没有订单记录。</view>
@@ -27,7 +36,7 @@
 </template>
 
 <script>
-import { fetchOrders } from '../../services/student.js'
+import { cancelOrder, fetchOrders } from '../../services/student.js'
 
 const statusValues = ['all', 'waitingPay', 'preparing', 'completed', 'cancelled']
 
@@ -35,6 +44,7 @@ export default {
   data() {
     return {
       activeStatus: 'all',
+      cancellingOrderId: null,
       orders: [],
       tabs: [
         { label: '全部', value: 'all' },
@@ -90,6 +100,31 @@ export default {
       if (map[order.orderStatus]) return map[order.orderStatus]
       if (order.payStatus === 'UNPAID') return '待支付'
       return map[order.orderStatus] || order.orderStatus || '订单'
+    },
+    canCancelOrder(order) {
+      return order && order.orderStatus === 'WAITING_PAY' && order.payStatus === 'UNPAID'
+    },
+    cancelOrderFromList(order) {
+      if (!this.canCancelOrder(order) || this.cancellingOrderId) return
+      uni.showModal({
+        title: '取消订单',
+        content: '确定取消这笔待支付订单吗？已使用的优惠券会自动退回。',
+        confirmText: '确认取消',
+        cancelText: '再想想',
+        success: async (result) => {
+          if (!result.confirm) return
+          this.cancellingOrderId = order.id
+          try {
+            await cancelOrder(order.id)
+            uni.showToast({ title: '订单已取消', icon: 'success' })
+            await this.loadOrders()
+          } catch (error) {
+            uni.showToast({ title: error.message || '取消失败', icon: 'none' })
+          } finally {
+            this.cancellingOrderId = null
+          }
+        }
+      })
     },
     goDetail(id) {
       if (!id) return
@@ -192,5 +227,19 @@ export default {
 
 .take-no {
   color: #8a7a68;
+}
+
+.cancel-order-btn {
+  min-width: 132rpx;
+  height: 54rpx;
+  margin: 0;
+  padding: 0 20rpx;
+  border: 2rpx solid rgba(233, 75, 53, 0.22);
+  border-radius: 999rpx;
+  background: #fff7f4;
+  color: #e94b35;
+  font-size: 22rpx;
+  font-weight: 900;
+  line-height: 50rpx;
 }
 </style>

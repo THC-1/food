@@ -65,6 +65,20 @@ public class QdrantDishVectorStore implements DishVectorStore {
                 .toBodilessEntity();
     }
 
+    @Override
+    public int countIndexedDishVectors() {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("exact", true);
+
+        JsonNode root = restClient.post()
+                .uri("/collections/{collectionName}/points/count", properties.getQdrant().getCollectionName())
+                .body(body)
+                .retrieve()
+                .body(JsonNode.class);
+        JsonNode count = root == null ? null : root.path("result").path("count");
+        return count != null && count.canConvertToInt() ? count.asInt() : 0;
+    }
+
     private Map<String, Object> toPoint(DishVectorIndexService.IndexedDishVector indexed) {
         DishVectorDocument document = indexed.document();
         Map<String, Object> payload = new LinkedHashMap<>();

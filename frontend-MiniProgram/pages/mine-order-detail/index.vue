@@ -77,11 +77,12 @@
     </view>
 
     <button v-if="canConfirmPickup" class="primary-btn confirm-pickup" :loading="completing" :disabled="completing" @tap="confirmPickup">确认取餐</button>
+    <button v-if="canCancelOrder" class="cancel-order-btn" :loading="cancelling" :disabled="cancelling" @tap="cancelCurrentOrder">取消订单</button>
   </view>
 </template>
 
 <script>
-import { completeOrder, fetchOrderDetail } from '../../services/student.js'
+import { cancelOrder, completeOrder, fetchOrderDetail } from '../../services/student.js'
 import { assetUrl } from '../../utils/request.js'
 
 export default {
@@ -89,12 +90,16 @@ export default {
     return {
       id: '',
       order: {},
+      cancelling: false,
       completing: false
     }
   },
   computed: {
     canConfirmPickup() {
       return this.order.orderStatus === 'PREPARING'
+    },
+    canCancelOrder() {
+      return this.order.orderStatus === 'WAITING_PAY' && this.order.payStatus === 'UNPAID'
     }
   },
   onLoad(query = {}) {
@@ -124,6 +129,27 @@ export default {
       } finally {
         this.completing = false
       }
+    },
+    cancelCurrentOrder() {
+      if (!this.canCancelOrder || this.cancelling) return
+      uni.showModal({
+        title: '取消订单',
+        content: '确定取消这笔待支付订单吗？已使用的优惠券会自动退回。',
+        confirmText: '确认取消',
+        cancelText: '再想想',
+        success: async (result) => {
+          if (!result.confirm) return
+          this.cancelling = true
+          try {
+            this.order = await cancelOrder(this.id) || this.order
+            uni.showToast({ title: '订单已取消', icon: 'success' })
+          } catch (error) {
+            uni.showToast({ title: error.message || '取消失败', icon: 'none' })
+          } finally {
+            this.cancelling = false
+          }
+        }
+      })
     },
     orderStatusText(order) {
       const map = {
@@ -452,5 +478,17 @@ function dateLabel(value) {
 
 .confirm-pickup {
   margin-top: 6rpx;
+}
+
+.cancel-order-btn {
+  height: 86rpx;
+  margin-top: 6rpx;
+  border: 2rpx solid rgba(233, 75, 53, 0.22);
+  border-radius: 24rpx;
+  background: #fff7f4;
+  color: #e94b35;
+  font-size: 28rpx;
+  font-weight: 900;
+  line-height: 82rpx;
 }
 </style>

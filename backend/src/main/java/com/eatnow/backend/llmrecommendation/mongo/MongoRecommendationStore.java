@@ -92,6 +92,7 @@ public class MongoRecommendationStore {
         private String lastAction;
         private String conversationSummary;
         private ConversationIntentState intentState;
+        private boolean profileMemoryDisabled;
         private LocalDateTime createdAt;
         private LocalDateTime updatedAt;
 
@@ -157,6 +158,14 @@ public class MongoRecommendationStore {
 
         public void setIntentState(ConversationIntentState intentState) {
             this.intentState = intentState;
+        }
+
+        public boolean isProfileMemoryDisabled() {
+            return profileMemoryDisabled;
+        }
+
+        public void setProfileMemoryDisabled(boolean profileMemoryDisabled) {
+            this.profileMemoryDisabled = profileMemoryDisabled;
         }
 
         public LocalDateTime getCreatedAt() {

@@ -4,6 +4,7 @@ import com.eatnow.backend.common.result.ApiResponse;
 import com.eatnow.backend.config.MultipartUploadConfig;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
@@ -59,6 +60,15 @@ public class GlobalExceptionHandler {
                         HttpStatus.PAYLOAD_TOO_LARGE.value(),
                         "上传图片不能超过 " + MultipartUploadConfig.MAX_UPLOAD_SIZE_TEXT
                 ));
+    }
+
+    @ExceptionHandler(AuthorizationDeniedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAuthorizationDeniedException(
+            AuthorizationDeniedException exception
+    ) {
+        log.warn("Authorization denied: {}", exception.getMessage());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(ApiResponse.error(HttpStatus.FORBIDDEN.value(), "Forbidden"));
     }
 
     @ExceptionHandler(Exception.class)

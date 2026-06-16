@@ -34,6 +34,8 @@ public interface DishMapper extends BaseMapper<Dish> {
 
     List<DishVectorSourceRow> selectDishVectorSourceRows();
 
+    List<DishVectorSourceRow> selectDishVectorSourceRowsByDishId(@Param("dishId") Long dishId);
+
     List<Long> selectNonIndexableDishIds();
 
     String selectCurrentRecommendReason(@Param("dishId") Long dishId);

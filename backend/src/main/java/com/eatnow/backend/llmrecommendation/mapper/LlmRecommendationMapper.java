@@ -39,6 +39,12 @@ public interface LlmRecommendationMapper {
 
     List<LlmCandidateDishVo> selectCandidateDishesByIds(@Param("dishIds") List<Long> dishIds);
 
+    List<LlmCandidateDishVo> selectMentionedCandidateDishes(
+            @Param("message") String message,
+            @Param("terms") List<String> terms,
+            @Param("limit") int limit
+    );
+
     List<Long> selectCandidateDishIds(
             @Param("filter") DishCandidateFilter filter,
             @Param("limit") int limit

@@ -65,9 +65,11 @@ public class SecurityConfig {
                                 "/api/v1/rankings/*",
                                 "/api/v1/categories",
                                 "/api/v1/tags",
+                                "/api/v1/assets/preview/**",
                                 "/api/v1/dev/vector/dishes/search",
                                 "/uploads/**"
                         ).permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/api/v1/assets/preview/**").permitAll()
                         .requestMatchers(HttpMethod.HEAD, "/uploads/**").permitAll()
                         .requestMatchers(new RegexRequestMatcher("^/api/v1/posts/\\d+$", "GET")).permitAll()
                         .anyRequest().authenticated()

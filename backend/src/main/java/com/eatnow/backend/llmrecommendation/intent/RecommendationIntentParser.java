@@ -118,7 +118,10 @@ public class RecommendationIntentParser implements RecommendationIntentAnalyzer 
     }
 
     private RecommendationIntent.SpiceConstraint parseSpiceConstraint(String message) {
-        if (message.contains("不吃辣") || message.contains("不要辣") || message.contains("不能吃辣")) {
+        if (message.contains("不吃辣")
+                || message.contains("不要辣")
+                || message.contains("不能吃辣")
+                || message.contains("不辣")) {
             return RecommendationIntent.SpiceConstraint.NO_SPICY;
         }
         if (message.contains("别太辣") || message.contains("不要太辣") || message.contains("不太辣") || message.contains("少辣")) {
@@ -131,6 +134,7 @@ public class RecommendationIntentParser implements RecommendationIntentAnalyzer 
         return message.contains("不吃辣")
                 || message.contains("不要辣")
                 || message.contains("不能吃辣")
+                || message.contains("不辣")
                 || message.contains("别太辣")
                 || message.contains("不要太辣")
                 || message.contains("少辣");
